@@ -11,3 +11,8 @@ nagesh/
 ios/build/
 ios/**/xcuserdata/
 Easwar/
+
+# secrets: never commit
+*.p8
+*.pem
+CLAUDE.md
