@@ -13,8 +13,8 @@ import { deletePhotoFiles, ingestPhoto } from "./lib/photos.js";
 import { renderFilm, resolveMedia } from "./lib/produce.js";
 import { notify, pushConfigured } from "./lib/push.js";
 import {
-  VERSION_RE, allProjects, createProject, deleteProject, eraseOwner, trashOwner, emptyProject, exportProject, importProject, listProjects, listSnapshots, listTrash,
-  loadProject, projectPath, purgeExpiredTrash, purgeFromTrash, restoreFromTrash, restoreSnapshot, saveProject, snapshotProject, syncRenders,
+  VERSION_RE, allProjects, createProject, deleteProject, eraseOwner, trashOwner, emptyProject, exportProject, importProject, incomingTransfers, listProjects, listSnapshots, listTrash,
+  loadProject, roleOf, projectPath, purgeExpiredTrash, purgeFromTrash, restoreFromTrash, restoreSnapshot, saveProject, snapshotProject, syncRenders,
 } from "./lib/store.js";
 import { applyDocx, buildDocx, parseDocx, versionLabel } from "./lib/word.js";
 import { readZip, writeZip } from "./lib/zip.js";
@@ -86,19 +86,28 @@ app.use("/api", (req, res, next) => {
   res.status(401).json({ error: "Please sign in.", login: true });
 });
 
-const owns = (req, p) => !!req.user && p.ownerId === req.user.id;
+/** The owner, or an account the owner shared the biopic with. */
+const canEdit = (req, p) => !!roleOf(p, req.user?.id);
 const notFound = () => Object.assign(new Error("Project not found"), { status: 404 });
-/** Loads a biopic the signed-in user owns (404 otherwise, so ids of other people's biopics stay unknown). */
+/** Loads a biopic the signed-in user owns or was given (404 otherwise, so ids of other people's biopics stay unknown). */
 function ownedProject(req, id = req.params.id) {
   const p = loadProject(id);
-  if (!owns(req, p)) throw notFound();
+  if (!canEdit(req, p)) throw notFound();
+  return p;
+}
+/** For changes only the owner may make (delete, archive, public link, backup, sharing, transfer). */
+function ownerOnly(req, what) {
+  const p = ownedProject(req);
+  if (p.ownerId !== req.user.id) throw Object.assign(new Error(`Only the owner can ${what}.`), { status: 403 });
   return p;
 }
 app.use("/api/projects/:id", (req, res, next) => {
   if (req.params.id === "import") return next();
   try {
-    ownedProject(req);
-    usage.setUsage({ projectId: req.params.id });
+    const p = ownedProject(req);
+    // all work on a biopic, whoever does it, counts toward the owner's plan (renders were always logged that way)
+    req.bill = auth.getUser(p.ownerId) || req.user;
+    usage.setUsage({ projectId: req.params.id, userId: req.bill.id });
     next();
   } catch (e) {
     res.status(e.status || 500).json({ error: e.message });
@@ -129,12 +138,23 @@ const publicProject = (p) => ({
   jobs: activeJobs(p.id).map(jobView),
   safety: undefined, // reviewer notes stay in the admin panel; the maker sees only why a film is waiting
   held: safety.heldForOwner(p),
+  collaborators: undefined,
+  transfer: undefined,
+  sharing: sharingView(p),
+});
+const username = (id) => auth.getUser(id)?.username || "(deleted account)";
+/** Who the biopic belongs to and who it is shared with, by username. */
+const sharingView = (p) => ({
+  ownerId: p.ownerId,
+  owner: username(p.ownerId),
+  collaborators: (p.collaborators || []).map((c) => ({ id: c.userId, username: username(c.userId), addedAt: c.addedAt })),
+  transfer: p.transfer ? { to: username(p.transfer.toUserId), at: p.transfer.at, keepMe: !!p.transfer.keepMe } : null,
 });
 const jobView = (j) => ({ id: j.id, type: j.type, version: j.version, label: j.label, status: j.status, progress: j.progress, error: j.error, held: !!j.held, log: j.log.slice(-40) });
 /** AI is set up, and the account still has AI allowance this month (and series in its plan, when asked). */
 const needAI = (req, opts) => {
   if (!ai.aiConfigured()) throw Object.assign(new Error("AI is not configured on this server (ANTHROPIC_API_KEY)."), { status: 503 });
-  usage.checkAI(req.user, opts);
+  usage.checkAI(req.bill || req.user, opts);
 };
 /** Background photo/document reading is skipped for an account that has used its AI allowance. */
 const aiAllowed = (p) => {
@@ -272,11 +292,12 @@ onJobFinished(async (job) => {
   } catch {
     return;
   }
-  const u = p.ownerId && auth.getUser(p.ownerId);
-  if (!u?.devices?.length) return;
+  // the owner and everyone the biopic is shared with
+  const devices = [p.ownerId, ...(p.collaborators || []).map((c) => c.userId)].flatMap((id) => auth.getUser(id)?.devices || []);
+  if (!devices.length) return;
   const name = p.person.name || "Your biopic";
   const ok = job.status === "done";
-  await notify(u.devices, {
+  await notify(devices, {
     title: ok ? "Your film is ready" : job.held ? "Your film is waiting for a review" : "Render didn't finish",
     body: ok ? `${name}: ${versionLabel(job.version)} is ready to watch.` : job.held ? `${name}: ${versionLabel(job.version)} will be looked at before it's made.` : `${name}: ${versionLabel(job.version)} — ${job.error || "something went wrong"}`,
     data: { projectId: p.id, step: "render" },
@@ -326,7 +347,7 @@ app.post("/api/public/:id/report", wrap(async (req, res) => {
 app.get("/watch/:id", (req, res) => res.sendFile(path.join(ROOT, "public", "watch.html")));
 
 app.post("/api/projects/:id/visibility", wrap(async (req, res) => {
-  const p = P(req);
+  const p = ownerOnly(req, "make a biopic public or private");
   const pub = req.body?.public === true;
   if (pub && !p.films.length) throw Object.assign(new Error("Render a film before making this biopic public."), { status: 400 });
   p.public = pub;
@@ -335,19 +356,112 @@ app.post("/api/projects/:id/visibility", wrap(async (req, res) => {
   res.json(publicProject(p));
 }));
 
+// ---------- sharing: collaborators, and transferring a biopic to another account ----------
+const MAX_COLLABORATORS = 10;
+/** Another account, by username (not the signed-in one). */
+function otherAccount(req) {
+  const u = auth.findUser(String(req.body?.username || ""));
+  if (!u || u.disabled) throw Object.assign(new Error("There's no BioPicker account with that username."), { status: 404 });
+  if (u.id === req.user.id) throw Object.assign(new Error("That's your own account."), { status: 400 });
+  return u;
+}
+
+app.post("/api/projects/:id/collaborators", wrap(async (req, res) => {
+  const p = ownerOnly(req, "share a biopic");
+  const u = otherAccount(req);
+  if (roleOf(p, u.id)) throw Object.assign(new Error(`${u.username} can already work on this biopic.`), { status: 409 });
+  if (p.collaborators.length >= MAX_COLLABORATORS) throw Object.assign(new Error(`A biopic can be shared with up to ${MAX_COLLABORATORS} people.`), { status: 400 });
+  p.collaborators.push({ userId: u.id, addedAt: new Date().toISOString(), addedBy: req.user.id });
+  saveProject(p);
+  res.json(publicProject(p));
+}));
+/** The owner removes a collaborator, or a collaborator leaves (uid "me"). */
+app.delete("/api/projects/:id/collaborators/:uid", wrap(async (req, res) => {
+  const leaving = req.params.uid === "me" || req.params.uid === req.user.id;
+  const p = leaving ? P(req) : ownerOnly(req, "change who a biopic is shared with");
+  const uid = leaving ? req.user.id : req.params.uid;
+  if (uid === p.ownerId) throw Object.assign(new Error("The owner can't leave their own biopic. Transfer it first."), { status: 400 });
+  p.collaborators = p.collaborators.filter((c) => c.userId !== uid);
+  saveProject(p);
+  res.json(leaving ? { ok: true } : publicProject(p));
+}));
+
+app.post("/api/projects/:id/transfer", wrap(async (req, res) => {
+  const p = ownerOnly(req, "transfer a biopic");
+  const u = otherAccount(req);
+  p.transfer = { toUserId: u.id, at: new Date().toISOString(), keepMe: req.body?.keepMe !== false };
+  saveProject(p);
+  res.json(publicProject(p));
+}));
+app.delete("/api/projects/:id/transfer", wrap(async (req, res) => {
+  const p = ownerOnly(req, "cancel a transfer");
+  p.transfer = null;
+  saveProject(p);
+  res.json(publicProject(p));
+}));
+
+/** Transfer offers waiting for the signed-in account (shown on the home page). */
+app.get("/api/transfers", wrap(async (req, res) => res.json(incomingTransfers(req.user.id).map((p) => ({
+  id: p.id, name: p.person.name || "Untitled", kind: p.kind || "biopic", from: username(p.ownerId), at: p.transfer.at,
+  films: p.films.length, photos: p.photos.length,
+})))));
+/** The offered biopic, or 404 when there's no offer for this account (so ids stay unknown). */
+function offeredTo(req) {
+  let p;
+  try {
+    p = loadProject(req.params.id);
+  } catch {
+    throw notFound();
+  }
+  if (p.transfer?.toUserId !== req.user.id) throw Object.assign(new Error("That transfer is no longer waiting for you."), { status: 404 });
+  return p;
+}
+app.post("/api/transfers/:id/accept", wrap(async (req, res) => {
+  const p = offeredTo(req);
+  const busy = activeJobs(p.id);
+  if (busy.length) throw Object.assign(new Error(`Wait for “${busy[0].label}” to finish, then accept.`), { status: 409 });
+  const from = p.ownerId;
+  const { keepMe } = p.transfer;
+  p.ownerId = req.user.id;
+  p.transfer = null;
+  p.collaborators = p.collaborators.filter((c) => c.userId !== req.user.id && c.userId !== from);
+  if (keepMe && auth.getUser(from)) p.collaborators.push({ userId: from, addedAt: new Date().toISOString(), addedBy: req.user.id });
+  // the previous owner's own (copied) voices stay theirs: the film goes back to a standard voice
+  const own = (v) => (voiceAllowed(v, req.user) ? v : null);
+  p.settings.voice = own(p.settings.voice);
+  p.settings.storyVoice = own(p.settings.storyVoice);
+  for (const lv of Object.values(p.settings.langVoices || {})) {
+    lv.voice = own(lv.voice);
+    lv.storyVoice = own(lv.storyVoice);
+  }
+  saveProject(p);
+  console.log(`[share] ${p.id} “${p.person.name}” transferred from ${username(from)} to ${req.user.username}`);
+  res.json({ id: p.id, name: p.person.name || "Untitled" });
+}));
+app.post("/api/transfers/:id/decline", wrap(async (req, res) => {
+  const p = offeredTo(req);
+  p.transfer = null;
+  saveProject(p);
+  res.json({ ok: true });
+}));
+
 // ---------- projects ----------
-app.get("/api/projects", wrap(async (req, res) => res.json(listProjects(req.user.id))));
+app.get("/api/projects", wrap(async (req, res) => res.json(listProjects(req.user.id, { shared: true }).map((x) => ({
+  ...x,
+  owner: x.role === "owner" ? null : username(x.ownerId),
+  transferTo: x.transferTo ? username(x.transferTo) : null,
+})))));
 app.post("/api/projects", wrap(async (req, res) => res.json(createProject(String(req.body?.name || "").slice(0, 120), req.user.id, req.body?.kind === "documentary" ? "documentary" : "biopic"))));
 
 // archive (hide from the main list) and delete (to Recently deleted for 30 days, then gone)
 app.post("/api/projects/:id/archive", wrap(async (req, res) => {
-  const p = P(req);
+  const p = ownerOnly(req, "archive a biopic");
   p.archivedAt = req.body?.archived === false ? null : new Date().toISOString();
   saveProject(p);
   res.json(publicProject(p));
 }));
 app.delete("/api/projects/:id", wrap(async (req, res) => {
-  const p = P(req);
+  const p = ownerOnly(req, "delete a biopic");
   const busy = activeJobs(p.id);
   if (busy.length) throw Object.assign(new Error(`Wait for “${busy[0].label}” to finish before deleting this biopic.`), { status: 409 });
   res.json(deleteProject(p.id));
@@ -372,7 +486,7 @@ setInterval(() => { try { purgeExpiredTrash(); } catch (e) { console.error("tras
 // backup (download everything as one .zip) and restore (upload that .zip here or on another BioPicker)
 const importUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 1024 * 1024 * 1024, files: 1 } });
 app.get("/api/projects/:id/export", wrap(async (req, res) => {
-  const { project, entries } = exportProject(P(req).id);
+  const { project, entries } = exportProject(ownerOnly(req, "download a backup").id);
   const slug = (project.person.name || "biopic").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "biopic";
   res.attachment(`biopicker-${slug}-${new Date().toLocaleDateString("en-CA")}.zip`);
   res.type("application/zip").send(writeZip(entries));
@@ -891,7 +1005,7 @@ app.post("/api/projects/:id/series/render-all", wrap(async (req, res) => {
   const p = P(req);
   const todo = (p.series?.episodes || []).map((e) => `ep${e.n}`).filter((v) => p.scripts[v] && !busyWith(p, "render", v) && (req.body?.all || !p.renders[v]));
   if (!todo.length) throw Object.assign(new Error("No episodes to render: write the episode scripts first (already-rendered ones are skipped)."), { status: 400 });
-  usage.checkRender(req.user, todo, activeRenders(req.user));
+  usage.checkRender(req.bill, todo, activeRenders(req.bill));
   res.json(todo.map((v) => renderJob(p, v)).map(jobView));
 }));
 
@@ -1004,7 +1118,7 @@ app.post("/api/projects/:id/render/:version", wrap(async (req, res) => {
   const version = checkVersion(req.params.version);
   if (!p.scripts[version]) throw Object.assign(new Error("Write the script first."), { status: 400 });
   if (busyWith(p, "render", version)) throw Object.assign(new Error(`${versionLabel(version)} is already rendering or queued.`), { status: 409 });
-  usage.checkRender(req.user, [version], activeRenders(req.user));
+  usage.checkRender(req.bill, [version], activeRenders(req.bill));
   res.json(jobView(renderJob(p, version)));
 }));
 
@@ -1079,7 +1193,7 @@ app.get("/api/jobs/:jid", (req, res) => {
   const j = getJob(req.params.jid);
   let mine = false;
   try {
-    mine = !!j && owns(req, loadProject(j.projectId));
+    mine = !!j && canEdit(req, loadProject(j.projectId));
   } catch {}
   if (!mine) return res.status(404).json({ error: "job not found" });
   res.json(jobView(j));
@@ -1438,7 +1552,7 @@ app.get("/files/:id/:dir/:file", (req, res) => {
     const p = loadProject(id);
     // owners see everything; anyone may see a public biopic's films and photo thumbnails; admins may see any biopic's
     // films and thumbnails to review what is being made
-    if (!owns(req, p) && !((p.public || usage.isAdmin(req.user)) && PUBLIC_DIRS.has(dir))) return res.status(404).end();
+    if (!canEdit(req, p) && !((p.public || usage.isAdmin(req.user)) && PUBLIC_DIRS.has(dir))) return res.status(404).end();
     f = projectPath(id, dir, file);
   } catch {
     return res.status(404).end();

@@ -299,14 +299,17 @@ function fileMenu() {
       isDoc() ? null : item("Update from Word…", "Upload the edited .docx; changes are applied and can be undone", () => wordInput.click()),
       item("Undo a change…", isDoc() ? "Go back to before a script restore" : "Go back to before a Word upload or script restore", showHistory),
       h("hr"),
-      item(P.public ? "🌐 Public link…" : "Make public…", P.public ? "Anyone with the link can watch the films" : "Let anyone with a link watch the finished films", publicDialog),
+      isOwner()
+        ? item("Share or transfer…", "Let other accounts work on this with you, or hand it over", shareDialog)
+        : item("Shared with you…", `Owned by ${P.sharing.owner}. See who else works on it, or leave`, shareDialog),
+      isOwner() ? item(P.public ? "🌐 Public link…" : "Make public…", P.public ? "Anyone with the link can watch the films" : "Let anyone with a link watch the finished films", publicDialog) : null,
       item("Copy link", "Continue this biopic in another browser or device", copyLink),
-      item("Download backup (.zip)", "Everything, including films, to restore on any BioPicker", downloadBackup),
-      h("hr"),
-      P.archivedAt
+      isOwner() ? item("Download backup (.zip)", "Everything, including films, to restore on any BioPicker", downloadBackup) : null,
+      isOwner() ? h("hr") : null,
+      !isOwner() ? null : P.archivedAt
         ? item("Unarchive", "Put this biopic back in your main list", () => setArchived(P.id, false, render))
         : item("Archive", "Hide from the main list; nothing is changed or deleted", () => setArchived(P.id, true, render)),
-      item(isDoc() ? "Delete documentary…" : "Delete biopic…", "Move to Recently deleted (restorable for 30 days)", () => deleteBiopic({ id: P.id, name: P.person.name, archivedAt: P.archivedAt, counts: { films: P.films.length } }))),
+      isOwner() ? item(isDoc() ? "Delete documentary…" : "Delete biopic…", "Move to Recently deleted (restorable for 30 days)", () => deleteBiopic({ id: P.id, name: P.person.name, archivedAt: P.archivedAt, counts: { films: P.films.length } })) : null),
     wordInput,
   );
   document.addEventListener("click", (e) => { if (!menu.contains(e.target)) menu.open = false; });
@@ -461,6 +464,9 @@ function renderProjBar() {
   bar.append(
     h("span", { class: "muted small" }, isDoc() ? "Documentary" : "Biopic of"),
     h("b", {}, P.person.name || "Untitled"),
+    !isOwner()
+      ? h("button", { class: "tag", onclick: shareDialog, title: "Someone shared this with you" }, `👥 ${P.sharing.owner}'s`)
+      : P.sharing?.collaborators?.length ? h("button", { class: "tag", onclick: shareDialog, title: "Who can work on this" }, `👥 Shared with ${P.sharing.collaborators.length}`) : null,
     h("span", { id: "saveStat", class: "savestat ok", role: "status", "aria-live": "polite" }),
     h("button", { class: "btn sm", onclick: saveNow, title: "Save everything now (edits also save automatically as you type)" }, "Save now"),
     fileMenu(),
@@ -504,7 +510,7 @@ function render() {
   const scrollY = window.scrollY;
   const active = document.activeElement?.id;
   fill(main, 
-    P.archivedAt ? h("div", { class: "banner" }, "🗄 This biopic is archived, so it's hidden from your main list. You can still view and edit it.", h("button", { class: "btn sm", onclick: () => setArchived(P.id, false, render) }, "Unarchive")) : null,
+    P.archivedAt ? h("div", { class: "banner" }, "🗄 This biopic is archived, so it's hidden from your main list. You can still view and edit it.", isOwner() ? h("button", { class: "btn sm", onclick: () => setArchived(P.id, false, render) }, "Unarchive") : null) : null,
     h("div", { id: "jobs", class: "jobs" }),
     views[step]());
   for (const j of P.jobs || []) updateJobUI(j);
@@ -548,14 +554,14 @@ function renderHome() {
           h("input", { type: "file", accept: ".zip,application/zip", hidden: true, onchange: (e) => restoreBackup(e.target.files[0]) }))),
     ),
   );
-  Promise.all([api("GET", "api/projects"), api("GET", "api/trash").catch(() => [])])
-    .then(([list, trash]) => drawProjects(list, trash))
+  Promise.all([api("GET", "api/projects"), api("GET", "api/trash").catch(() => []), api("GET", "api/transfers").catch(() => [])])
+    .then(([list, trash, offers]) => drawProjects(list, trash, offers))
     .catch(() => drawProjects(recent().map((x) => ({ id: x.id, name: x.name, updatedAt: new Date(x.at).toISOString() })), []));
   $("#newName").addEventListener("keydown", (e) => e.key === "Enter" && newProject("biopic"));
   $("#newDocName").addEventListener("keydown", (e) => e.key === "Enter" && newProject("documentary"));
 }
 
-function drawProjects(list, trash = []) {
+function drawProjects(list, trash = [], offers = []) {
   const box = document.getElementById("projList");
   if (!box) return;
   const ago = (t) => {
@@ -566,21 +572,32 @@ function drawProjects(list, trash = []) {
   const row = (x) => h("div", { class: "projitem" + (x.archivedAt ? " archived" : "") },
     h("a", { href: x.film ? `#p=${x.id}&s=render` : `#p=${x.id}`, class: "projrow" },
       x.cover ? h("img", { src: `files/${x.id}/thumbs/${encodeURIComponent(x.cover)}`, alt: "", loading: "lazy" }) : h("span", { class: "ph" }, "🎬"),
-      h("span", { class: "meta" }, h("b", {}, x.name, x.kind === "documentary" ? h("span", { class: "tag" }, " Documentary") : null, x.public ? h("span", { class: "tag ok", title: "Anyone with the link can watch" }, " 🌐 Public") : null), h("span", { class: "muted small" }, [x.archivedAt ? `Archived ${ago(x.archivedAt)}` : `Last saved ${ago(x.updatedAt)}`, bits(x.counts)].filter(Boolean).join(" · "))),
+      h("span", { class: "meta" }, h("b", {}, x.name, x.kind === "documentary" ? h("span", { class: "tag" }, " Documentary") : null, x.public ? h("span", { class: "tag ok", title: "Anyone with the link can watch" }, " 🌐 Public") : null,
+        x.role === "editor" ? h("span", { class: "tag", title: "Shared with you; it belongs to them" }, ` 👥 ${x.owner}'s`) : x.collaborators ? h("span", { class: "tag", title: "Other accounts can work on this" }, ` 👥 Shared with ${x.collaborators}`) : null,
+        x.transferTo ? h("span", { class: "tag", title: "Waiting for them to accept" }, ` ➜ Transfer to ${x.transferTo} pending`) : null), h("span", { class: "muted small" }, [x.archivedAt ? `Archived ${ago(x.archivedAt)}` : `Last saved ${ago(x.updatedAt)}`, bits(x.counts)].filter(Boolean).join(" · "))),
       h("span", { class: "go" }, x.archivedAt || x.film ? "Open →" : "Continue →")),
     x.counts
       ? h("div", { class: "rowacts" + (x.film ? " film" : "") },
           x.film ? h("button", { class: "btn sm primary", title: "Play the latest film", onclick: () => watchFilm(x) }, "▶ Watch") : null,
           x.film ? h("a", { class: "btn sm", href: `files/${x.id}/output/${encodeURIComponent(x.film.file)}?download=1`, title: "Download the latest film (MP4)" }, "⬇ Download") : null,
-          h("button", { class: "btn sm ghost", title: x.archivedAt ? "Move back to your films" : "Hide from this list; nothing is changed or deleted", onclick: () => setArchived(x.id, !x.archivedAt, renderHome) }, x.archivedAt ? "Unarchive" : "Archive"),
-          h("button", { class: "btn sm ghost danger", title: "Delete this film project", onclick: () => deleteBiopic(x, renderHome) }, "Delete"))
+          x.role === "editor" ? null : h("button", { class: "btn sm ghost", title: x.archivedAt ? "Move back to your films" : "Hide from this list; nothing is changed or deleted", onclick: () => setArchived(x.id, !x.archivedAt, renderHome) }, x.archivedAt ? "Unarchive" : "Archive"),
+          x.role === "editor" ? null : h("button", { class: "btn sm ghost danger", title: "Delete this film project", onclick: () => deleteBiopic(x, renderHome) }, "Delete"))
       : null);
-  const active = list.filter((x) => !x.archivedAt);
-  const archived = list.filter((x) => x.archivedAt);
+  const shared = list.filter((x) => x.role === "editor");
+  const mine = list.filter((x) => x.role !== "editor");
+  const active = mine.filter((x) => !x.archivedAt);
+  const archived = mine.filter((x) => x.archivedAt);
   fill(box, 
+    ...offers.map((t) => h("div", { class: "banner offer" },
+      h("span", {}, "🎁 ", h("b", {}, t.from), ` wants to give you the ${t.kind === "documentary" ? "documentary" : "biopic"} `, h("b", {}, `“${t.name}”`),
+        ` (${[t.photos && `${t.photos} picture${t.photos > 1 ? "s" : ""}`, t.films && `${t.films} film${t.films > 1 ? "s" : ""}`].filter(Boolean).join(", ") || "just started"}). If you accept, it's yours and counts toward your plan.`),
+      h("span", { class: "row" },
+        h("button", { class: "btn sm ghost", onclick: () => answerTransfer(t, false) }, "Decline"),
+        h("button", { class: "btn sm primary", onclick: () => answerTransfer(t, true) }, "Accept")))),
     ...(active.length
       ? [h("h3", {}, "Your saved films — pick up where you left off"), ...active.map(row)]
-      : [h("p", { class: "muted small" }, archived.length ? "No active films. Your archived ones are below." : "No saved films yet.")]),
+      : [h("p", { class: "muted small" }, archived.length ? "No active films. Your archived ones are below." : shared.length ? "None of your own yet. The ones shared with you are below." : "No saved films yet.")]),
+    shared.length ? [h("h3", { style: "margin-top:18px" }, "Shared with you"), ...shared.map(row)] : null,
     archived.length ? h("details", { class: "fold", open: !active.length }, h("summary", {}, `Archived (${archived.length})`), ...archived.map(row)) : null,
     trash.length
       ? h("details", { class: "fold" }, h("summary", {}, `Recently deleted (${trash.length})`),
@@ -1020,6 +1037,84 @@ function publicDialog() {
     h("div", { class: "row end" },
       h("button", { class: "btn", onclick: () => d.close() }, P.public ? "Close" : "Cancel"),
       P.public ? h("button", { class: "btn danger", onclick: () => set(false) }, "Make private") : h("button", { class: "btn primary", onclick: () => set(true) }, "Make public")));
+}
+
+// ---------- sharing a biopic with other accounts, and transferring it ----------
+/** True unless the open biopic belongs to someone else (shared with this account). */
+const isOwner = () => !P?.sharing || !ME || P.sharing.ownerId === ME.id;
+function shareDialog() {
+  const s = P.sharing;
+  const kind = isDoc() ? "documentary" : "biopic";
+  const call = async (method, url, body, done) => {
+    try {
+      const p = await api(method, url, body);
+      if (p?.sharing) P = { ...p, jobs: P.jobs };
+      d.close();
+      render();
+      if (done) toast(done);
+      if (p?.sharing) shareDialog();
+    } catch (e) {
+      toast(e.message, true);
+    }
+  };
+  const nameInput = (id, placeholder) => h("input", { id, placeholder, autocomplete: "off", autocapitalize: "none", spellcheck: "false" });
+  const people = h("ul", { class: "people" },
+    h("li", {}, h("b", {}, s.owner), h("span", { class: "muted small" }, s.ownerId === ME?.id ? " (you, owner)" : " (owner)")),
+    ...s.collaborators.map((c) => h("li", {},
+      h("b", {}, c.username), h("span", { class: "muted small" }, `${c.id === ME?.id ? " (you)" : ""} · can edit and render`),
+      isOwner() ? h("button", { class: "btn sm ghost danger", onclick: () => confirm(`Stop sharing “${P.person.name || "Untitled"}” with ${c.username}?`) && call("DELETE", `api/projects/${P.id}/collaborators/${c.id}`, null, `${c.username} can no longer open it.`) }, "Remove") : null)));
+  if (!isOwner()) {
+    const d = showDialog("Shared with you",
+      h("p", {}, `${s.owner} shared this ${kind} with you. You can edit everything and render films; renders and AI work count toward ${s.owner}'s plan. Only ${s.owner} can delete it, make it public or share it further.`),
+      people,
+      h("div", { class: "row end" },
+        h("button", { class: "btn", onclick: () => d.close() }, "Close"),
+        h("button", { class: "btn danger", onclick: async () => {
+          if (!confirm(`Leave “${P.person.name || "Untitled"}”? You won't be able to open it again unless ${s.owner} shares it with you again.`)) return;
+          try {
+            await flush();
+            await api("DELETE", `api/projects/${P.id}/collaborators/me`);
+            d.close();
+            toast(`You left “${P.person.name || "Untitled"}”.`);
+            P = null;
+            location.hash = "";
+          } catch (e) { toast(e.message, true); }
+        } }, "Leave")));
+    return d;
+  }
+  const keep = h("input", { type: "checkbox", checked: true, id: "keepMe" });
+  const d = showDialog(`Share “${P.person.name || "Untitled"}”`,
+    h("h3", {}, "People who can work on it"),
+    people,
+    h("p", { class: "small muted" }, "Collaborators can edit everything and render films. Their renders and AI work count toward your plan. Only you can delete it, make it public, download a backup or share it."),
+    h("form", { class: "row", onsubmit: (e) => { e.preventDefault(); const u = $("#shareUser").value.trim(); if (u) call("POST", `api/projects/${P.id}/collaborators`, { username: u }, `Shared with ${u}.`); } },
+      nameInput("shareUser", "Their BioPicker username"), h("button", { class: "btn primary" }, "Add")),
+    h("hr"),
+    h("h3", {}, "Transfer to another account"),
+    s.transfer
+      ? h("div", {},
+          h("p", {}, `Waiting for `, h("b", {}, s.transfer.to), ` to accept (offered ${new Date(s.transfer.at).toLocaleDateString()}). It stays yours until they do.${s.transfer.keepMe ? " You'll stay on as a collaborator." : ""}`),
+          h("div", { class: "row end" }, h("button", { class: "btn", onclick: () => call("DELETE", `api/projects/${P.id}/transfer`, null, "Transfer cancelled.") }, "Cancel transfer")))
+      : h("div", {},
+          h("p", { class: "small muted" }, `The ${kind} with all its photos, scripts and films becomes theirs once they accept it on their home page. After that it counts toward their plan, and your own recorded voices are swapped for a standard voice.`),
+          h("form", { class: "row", onsubmit: (e) => {
+            e.preventDefault();
+            const u = $("#transferUser").value.trim();
+            if (u && confirm(`Offer “${P.person.name || "Untitled"}” to ${u}? It becomes theirs when they accept.`)) call("POST", `api/projects/${P.id}/transfer`, { username: u, keepMe: keep.checked }, `Offered to ${u}. It moves when they accept.`);
+          } }, nameInput("transferUser", "Their BioPicker username"), h("button", { class: "btn" }, "Offer transfer")),
+          h("label", { class: "small", for: "keepMe" }, keep, " Keep me on as a collaborator afterwards")),
+    h("div", { class: "row end" }, h("button", { class: "btn", onclick: () => d.close() }, "Close")));
+  return d;
+}
+
+async function answerTransfer(t, accept) {
+  try {
+    await api("POST", `api/transfers/${t.id}/${accept ? "accept" : "decline"}`);
+    toast(accept ? `“${t.name}” is yours now.` : `You declined “${t.name}”.`);
+    renderHome();
+  } catch (e) {
+    toast(e.message, true);
+  }
 }
 
 // ---------- native iOS app bridge (absent in browsers) ----------
