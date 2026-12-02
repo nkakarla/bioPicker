@@ -1,0 +1,1075 @@
+[
+ {
+  "id": "fireworks",
+  "label": "Big celebration",
+  "group": "celebration",
+  "words": [
+   "joyful",
+   "festive"
+  ],
+  "occasions": [
+   "birthday",
+   "wedding",
+   "retire",
+   "fun"
+  ],
+  "file": "fireworks.jpg",
+  "credit": {
+   "title": "Fireworks at Hemissem",
+   "date": "ca. 1650",
+   "artist": "Wenceslaus Hollar",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/356804"
+  }
+ },
+ {
+  "id": "toast",
+  "label": "Raise a glass",
+  "group": "celebration",
+  "words": [
+   "warm",
+   "convivial"
+  ],
+  "occasions": [
+   "birthday",
+   "retire",
+   "wedding"
+  ],
+  "file": "toast.jpg",
+  "credit": {
+   "title": "Wine Glass",
+   "date": "ca. 1885–87",
+   "artist": "Hobbs, Brockunier and Company",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/9919"
+  }
+ },
+ {
+  "id": "theater",
+  "label": "Golden-age theater",
+  "group": "glamour",
+  "words": [
+   "glamorous",
+   "dramatic"
+  ],
+  "occasions": [
+   "birthday",
+   "fun",
+   "life"
+  ],
+  "file": "theater.jpg",
+  "credit": {
+   "title": "The Woman in White",
+   "date": "1871",
+   "artist": "William Harcourt Hooper",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/648529"
+  }
+ },
+ {
+  "id": "opera",
+  "label": "Masquerade",
+  "group": "glamour",
+  "words": [
+   "mysterious",
+   "festive"
+  ],
+  "occasions": [
+   "life",
+   "wedding"
+  ],
+  "file": "opera.jpg",
+  "credit": {
+   "title": "The Meeting",
+   "date": "1746",
+   "artist": "Pietro Longhi (Pietro Falca)",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/436905"
+  }
+ },
+ {
+  "id": "gown",
+  "label": "Evening gown",
+  "group": "glamour",
+  "words": [
+   "glamorous",
+   "elegant"
+  ],
+  "occasions": [
+   "wedding",
+   "birthday"
+  ],
+  "file": "gown.jpg",
+  "credit": {
+   "title": "Madame X (Virginie Amélie Avegno Gautreau)",
+   "date": "1883–84",
+   "artist": "John Singer Sargent",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/12127"
+  }
+ },
+ {
+  "id": "chandelier",
+  "label": "Grand hall",
+  "group": "glamour",
+  "words": [
+   "opulent",
+   "golden"
+  ],
+  "occasions": [
+   "wedding",
+   "life"
+  ],
+  "file": "chandelier.jpg",
+  "credit": {
+   "title": "Interior of the Oude Kerk, Delft",
+   "date": "probably 1650",
+   "artist": "Emanuel de Witte",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/438490"
+  }
+ },
+ {
+  "id": "dance",
+  "label": "The dancers",
+  "group": "romance",
+  "words": [
+   "graceful",
+   "romantic"
+  ],
+  "occasions": [
+   "wedding"
+  ],
+  "file": "dance.jpg",
+  "credit": {
+   "title": "The Dancers",
+   "date": "",
+   "artist": "Edgar Degas",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/436137"
+  }
+ },
+ {
+  "id": "roses",
+  "label": "Roses",
+  "group": "romance",
+  "words": [
+   "romantic",
+   "soft"
+  ],
+  "occasions": [
+   "wedding",
+   "memorial"
+  ],
+  "file": "roses.jpg",
+  "credit": {
+   "title": "Roses",
+   "date": "1890",
+   "artist": "Vincent van Gogh",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/436534"
+  }
+ },
+ {
+  "id": "loveletter",
+  "label": "Love letter",
+  "group": "romance",
+  "words": [
+   "tender",
+   "nostalgic"
+  ],
+  "occasions": [
+   "wedding",
+   "memorial"
+  ],
+  "file": "loveletter.jpg",
+  "credit": {
+   "title": "A Woman Reading",
+   "date": "1869 and 1870",
+   "artist": "Camille Corot",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/435991"
+  }
+ },
+ {
+  "id": "parisstreet",
+  "label": "Paris street",
+  "group": "romance",
+  "words": [
+   "romantic",
+   "stylish"
+  ],
+  "occasions": [
+   "wedding",
+   "life",
+   "fun"
+  ],
+  "file": "parisstreet.jpg",
+  "credit": {
+   "title": "[Street Scene, Paris]",
+   "date": "1843",
+   "artist": "William Henry Fox Talbot",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/265895"
+  }
+ },
+ {
+  "id": "country",
+  "label": "Quiet countryside",
+  "group": "nature",
+  "words": [
+   "gentle",
+   "peaceful"
+  ],
+  "occasions": [
+   "life",
+   "memorial",
+   "retire"
+  ],
+  "file": "country.jpg",
+  "credit": {
+   "title": "Pastoral Landscape: The Roman Campagna",
+   "date": "ca. 1639",
+   "artist": "Claude Lorrain (Claude Gellée)",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/435906"
+  }
+ },
+ {
+  "id": "autumn",
+  "label": "Autumn colors",
+  "group": "nature",
+  "words": [
+   "reflective",
+   "warm"
+  ],
+  "occasions": [
+   "memorial",
+   "retire",
+   "life"
+  ],
+  "file": "autumn.jpg",
+  "credit": {
+   "title": "Autumn Oaks",
+   "date": "ca. 1878",
+   "artist": "George Inness",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/11227"
+  }
+ },
+ {
+  "id": "blossoms",
+  "label": "Spring blossoms",
+  "group": "nature",
+  "words": [
+   "fresh",
+   "hopeful"
+  ],
+  "occasions": [
+   "wedding",
+   "birthday",
+   "memorial"
+  ],
+  "file": "blossoms.jpg",
+  "credit": {
+   "title": "Cherry Blossoms",
+   "date": "18th century",
+   "artist": "Sakai Hōitsu",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/670922"
+  }
+ },
+ {
+  "id": "winter",
+  "label": "Winter snow",
+  "group": "nature",
+  "words": [
+   "quiet",
+   "calm"
+  ],
+  "occasions": [
+   "memorial",
+   "life"
+  ],
+  "file": "winter.jpg",
+  "credit": {
+   "title": "Winter Landscape, Holland",
+   "date": "1833",
+   "artist": "Barend Cornelis Koekkoek",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/436826"
+  }
+ },
+ {
+  "id": "mountains",
+  "label": "Mountain view",
+  "group": "nature",
+  "words": [
+   "majestic",
+   "proud"
+  ],
+  "occasions": [
+   "life",
+   "retire"
+  ],
+  "file": "mountains.jpg",
+  "credit": {
+   "title": "Mountain Landscape",
+   "date": "ca. 1761–63",
+   "artist": "Soga Shōhaku",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/49079"
+  }
+ },
+ {
+  "id": "river",
+  "label": "River bend",
+  "group": "nature",
+  "words": [
+   "calm",
+   "flowing"
+  ],
+  "occasions": [
+   "memorial",
+   "life"
+  ],
+  "file": "river.jpg",
+  "credit": {
+   "title": "Hudson River Scene",
+   "date": "1857",
+   "artist": "John Frederick Kensett",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/11310"
+  }
+ },
+ {
+  "id": "sunset",
+  "label": "Golden sunset",
+  "group": "nature",
+  "words": [
+   "warm",
+   "reflective"
+  ],
+  "occasions": [
+   "memorial",
+   "retire",
+   "life"
+  ],
+  "file": "sunset.jpg",
+  "credit": {
+   "title": "Sunset",
+   "date": "ca. 1850",
+   "artist": "Eugène Delacroix",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/342992"
+  }
+ },
+ {
+  "id": "lake",
+  "label": "Still lake",
+  "group": "nature",
+  "words": [
+   "serene",
+   "gentle"
+  ],
+  "occasions": [
+   "memorial"
+  ],
+  "file": "lake.jpg",
+  "credit": {
+   "title": "Lake George",
+   "date": "1857",
+   "artist": "John William Casilear",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/18447"
+  }
+ },
+ {
+  "id": "seaside",
+  "label": "Seaside summer",
+  "group": "seaside",
+  "words": [
+   "sunny",
+   "carefree"
+  ],
+  "occasions": [
+   "birthday",
+   "fun",
+   "life"
+  ],
+  "file": "seaside.jpg",
+  "credit": {
+   "title": "At the Seaside",
+   "date": "ca. 1892",
+   "artist": "William Merritt Chase",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/10464"
+  }
+ },
+ {
+  "id": "lighthouse",
+  "label": "By the lighthouse",
+  "group": "seaside",
+  "words": [
+   "calm",
+   "steady"
+  ],
+  "occasions": [
+   "memorial",
+   "retire",
+   "life"
+  ],
+  "file": "lighthouse.jpg",
+  "credit": {
+   "title": "Lighthouse",
+   "date": "1880",
+   "artist": "Henry Farrer",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/382738"
+  }
+ },
+ {
+  "id": "shore",
+  "label": "Waves on the shore",
+  "group": "seaside",
+  "words": [
+   "playful",
+   "sunny"
+  ],
+  "occasions": [
+   "fun",
+   "birthday"
+  ],
+  "file": "shore.jpg",
+  "credit": {
+   "title": "Study for Eagle Head, Manchester, Massachusetts",
+   "date": "1869 (?)",
+   "artist": "Winslow Homer",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/11142"
+  }
+ },
+ {
+  "id": "portrait",
+  "label": "Classic portrait",
+  "group": "heritage",
+  "words": [
+   "dignified",
+   "timeless"
+  ],
+  "occasions": [
+   "life",
+   "memorial"
+  ],
+  "file": "portrait.jpg",
+  "credit": {
+   "title": "Portrait of a Man",
+   "date": "1645",
+   "artist": "Johannes Verspronck",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/437893"
+  }
+ },
+ {
+  "id": "familyportrait",
+  "label": "Family portrait",
+  "group": "heritage",
+  "words": [
+   "warm",
+   "proud"
+  ],
+  "occasions": [
+   "life",
+   "birthday",
+   "memorial"
+  ],
+  "file": "familyportrait.jpg",
+  "credit": {
+   "title": "[Family Portrait]",
+   "date": "ca. 1855",
+   "artist": "W. L. Germon",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/263070"
+  }
+ },
+ {
+  "id": "oldphoto",
+  "label": "Old photograph",
+  "group": "heritage",
+  "words": [
+   "nostalgic",
+   "sepia"
+  ],
+  "occasions": [
+   "life",
+   "memorial"
+  ],
+  "file": "oldphoto.jpg",
+  "credit": {
+   "title": "[Self-Portrait]",
+   "date": "February 1852",
+   "artist": "Roger Fenton",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/286386"
+  }
+ },
+ {
+  "id": "daguerreotype",
+  "label": "Daguerreotype",
+  "group": "heritage",
+  "words": [
+   "timeless",
+   "quiet"
+  ],
+  "occasions": [
+   "memorial",
+   "life"
+  ],
+  "file": "daguerreotype.jpg",
+  "credit": {
+   "title": "[Seated Young Man Resting Arm on Table Beside Daguerreotype Case]",
+   "date": "1840s",
+   "artist": "Unknown",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/291763"
+  }
+ },
+ {
+  "id": "map",
+  "label": "Antique map",
+  "group": "heritage",
+  "words": [
+   "adventurous",
+   "storied"
+  ],
+  "occasions": [
+   "life",
+   "retire"
+  ],
+  "file": "map.jpg",
+  "credit": {
+   "title": "Map of Greece, from \"Speculum Romanae Magnificentiae\"",
+   "date": "mid-16th century",
+   "artist": "Sebastiano di Re",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/403169"
+  }
+ },
+ {
+  "id": "parade",
+  "label": "Proud salute",
+  "group": "service",
+  "words": [
+   "proud",
+   "honorable"
+  ],
+  "occasions": [
+   "life",
+   "memorial",
+   "retire"
+  ],
+  "file": "parade.jpg",
+  "credit": {
+   "title": "Review of Troops at the Aoyama Parade Grounds",
+   "date": "June 1888",
+   "artist": "Inoue Yasuji",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/55255"
+  }
+ },
+ {
+  "id": "navy",
+  "label": "Ship at sea",
+  "group": "service",
+  "words": [
+   "brave",
+   "steady"
+  ],
+  "occasions": [
+   "life",
+   "memorial"
+  ],
+  "file": "navy.jpg",
+  "credit": {
+   "title": "Warship in the Trough of a Wave",
+   "date": "1665",
+   "artist": "Wenceslaus Hollar",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/361510"
+  }
+ },
+ {
+  "id": "medal",
+  "label": "Medal of honor",
+  "group": "service",
+  "words": [
+   "honorable",
+   "proud"
+  ],
+  "occasions": [
+   "memorial",
+   "retire"
+  ],
+  "file": "medal.jpg",
+  "credit": {
+   "title": "Medal",
+   "date": "1770–1800",
+   "artist": "Pierre Simon Benj. Duvivier",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/5041"
+  }
+ },
+ {
+  "id": "railroad",
+  "label": "Railroad",
+  "group": "work",
+  "words": [
+   "industrious",
+   "nostalgic"
+  ],
+  "occasions": [
+   "retire",
+   "life"
+  ],
+  "file": "railroad.jpg",
+  "credit": {
+   "title": "[Artists' Excursion on the Baltimore & Ohio Railroad]",
+   "date": "1858",
+   "artist": "Unknown",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/266449"
+  }
+ },
+ {
+  "id": "harvest",
+  "label": "Harvest time",
+  "group": "work",
+  "words": [
+   "earthy",
+   "warm"
+  ],
+  "occasions": [
+   "life",
+   "retire",
+   "memorial"
+  ],
+  "file": "harvest.jpg",
+  "credit": {
+   "title": "Harvest Scene",
+   "date": "ca. 1873",
+   "artist": "Winslow Homer",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/11123"
+  }
+ },
+ {
+  "id": "schoolroom",
+  "label": "Schoolroom",
+  "group": "work",
+  "words": [
+   "kind",
+   "thoughtful"
+  ],
+  "occasions": [
+   "retire",
+   "life"
+  ],
+  "file": "schoolroom.jpg",
+  "credit": {
+   "title": "The New Boy, from \"Illustrated London News\"",
+   "date": "August 13, 1859",
+   "artist": "George Smith",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/626351"
+  }
+ },
+ {
+  "id": "bridge",
+  "label": "Building something",
+  "group": "work",
+  "words": [
+   "ambitious",
+   "proud"
+  ],
+  "occasions": [
+   "retire",
+   "life"
+  ],
+  "file": "bridge.jpg",
+  "credit": {
+   "title": "The Forth Bridge",
+   "date": "ca. 1890",
+   "artist": "A. Duprez",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/699774"
+  }
+ },
+ {
+  "id": "oldnewyork",
+  "label": "Old New York",
+  "group": "city",
+  "words": [
+   "nostalgic",
+   "bustling"
+  ],
+  "occasions": [
+   "life",
+   "fun"
+  ],
+  "file": "oldnewyork.jpg",
+  "credit": {
+   "title": "[476 Broadway, New York]",
+   "date": "1870",
+   "artist": "Unknown",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/270327"
+  }
+ },
+ {
+  "id": "cafe",
+  "label": "Corner cafe",
+  "group": "city",
+  "words": [
+   "cozy",
+   "warm"
+  ],
+  "occasions": [
+   "fun",
+   "birthday",
+   "life"
+  ],
+  "file": "cafe.jpg",
+  "credit": {
+   "title": "Café Heinrichhof",
+   "date": "1912",
+   "artist": "Moriz Jung",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/649822"
+  }
+ },
+ {
+  "id": "travelposter",
+  "label": "Travel poster",
+  "group": "adventure",
+  "words": [
+   "bold",
+   "adventurous"
+  ],
+  "occasions": [
+   "retire",
+   "fun",
+   "life"
+  ],
+  "file": "travelposter.jpg",
+  "credit": {
+   "title": "Coming Events Cast Their Shadows Before",
+   "date": "1871",
+   "artist": "Charles Caleb Ward",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/13131"
+  }
+ },
+ {
+  "id": "balloon",
+  "label": "Up and away",
+  "group": "adventure",
+  "words": [
+   "whimsical",
+   "hopeful"
+  ],
+  "occasions": [
+   "birthday",
+   "fun",
+   "retire"
+  ],
+  "file": "balloon.jpg",
+  "credit": {
+   "title": "Hot air balloon, from the Novelties series (N228, Type 3) issued by Kinney Bros.",
+   "date": "1889",
+   "artist": "Kinney Brothers Tobacco Company",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/727249"
+  }
+ },
+ {
+  "id": "steamship",
+  "label": "Ocean liner",
+  "group": "adventure",
+  "words": [
+   "grand",
+   "adventurous"
+  ],
+  "occasions": [
+   "retire",
+   "life"
+  ],
+  "file": "steamship.jpg",
+  "credit": {
+   "title": "Steamship Atlas, Atlas Steamship Company, from the Ocean and River Steamers series (N83) for Duke brand cigarettes",
+   "date": "1887",
+   "artist": "W. Duke, Sons & Co.",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/424971"
+  }
+ },
+ {
+  "id": "globe",
+  "label": "Around the world",
+  "group": "adventure",
+  "words": [
+   "curious",
+   "worldly"
+  ],
+  "occasions": [
+   "retire",
+   "life"
+  ],
+  "file": "globe.jpg",
+  "credit": {
+   "title": "Terrestrial Globe",
+   "date": "1828",
+   "artist": "James Wilson",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/8487"
+  }
+ },
+ {
+  "id": "circus",
+  "label": "Circus",
+  "group": "playful",
+  "words": [
+   "playful",
+   "colorful"
+  ],
+  "occasions": [
+   "fun",
+   "birthday"
+  ],
+  "file": "circus.jpg",
+  "credit": {
+   "title": "Royal Circus",
+   "date": "May 1, 1809",
+   "artist": "Thomas Rowlandson",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/744853"
+  }
+ },
+ {
+  "id": "children",
+  "label": "Children at play",
+  "group": "playful",
+  "words": [
+   "joyful",
+   "innocent"
+  ],
+  "occasions": [
+   "birthday",
+   "life",
+   "fun"
+  ],
+  "file": "children.jpg",
+  "credit": {
+   "title": "Four children playing dice",
+   "date": "1705–15",
+   "artist": "Giuseppe Maria Crespi",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/828944"
+  }
+ },
+ {
+  "id": "kites",
+  "label": "Flying kites",
+  "group": "playful",
+  "words": [
+   "carefree",
+   "light"
+  ],
+  "occasions": [
+   "fun",
+   "birthday"
+  ],
+  "file": "kites.jpg",
+  "credit": {
+   "title": "Kite Flying",
+   "date": "ca. 1766",
+   "artist": "Suzuki Harunobu",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/54541"
+  }
+ },
+ {
+  "id": "picnic",
+  "label": "Family picnic",
+  "group": "playful",
+  "words": [
+   "warm",
+   "sunny"
+  ],
+  "occasions": [
+   "birthday",
+   "fun",
+   "life"
+  ],
+  "file": "picnic.jpg",
+  "credit": {
+   "title": "The Picnic",
+   "date": "ca. 1800",
+   "artist": "",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/12967"
+  }
+ },
+ {
+  "id": "candle",
+  "label": "Candlelight",
+  "group": "gentle",
+  "words": [
+   "quiet",
+   "reverent"
+  ],
+  "occasions": [
+   "memorial"
+  ],
+  "file": "candle.jpg",
+  "credit": {
+   "title": "Student at a Table by Candlelight",
+   "date": "ca. 1642",
+   "artist": "Rembrandt (Rembrandt van Rijn)",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/391694"
+  }
+ },
+ {
+  "id": "stainedglass",
+  "label": "Stained glass",
+  "group": "gentle",
+  "words": [
+   "reverent",
+   "luminous"
+  ],
+  "occasions": [
+   "memorial",
+   "wedding"
+  ],
+  "file": "stainedglass.jpg",
+  "credit": {
+   "title": "Stained-glass window",
+   "date": "ca. 1656",
+   "artist": "Evert Duyckinck",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/9817"
+  }
+ },
+ {
+  "id": "lilies",
+  "label": "Lilies",
+  "group": "gentle",
+  "words": [
+   "pure",
+   "gentle"
+  ],
+  "occasions": [
+   "memorial"
+  ],
+  "file": "lilies.jpg",
+  "credit": {
+   "title": "Roses and Lilies",
+   "date": "1888",
+   "artist": "Henri Fantin-Latour",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/437996"
+  }
+ },
+ {
+  "id": "eveninglight",
+  "label": "Musical evening",
+  "group": "celebration",
+  "words": [
+   "convivial",
+   "elegant"
+  ],
+  "occasions": [
+   "birthday",
+   "wedding",
+   "retire"
+  ],
+  "file": "eveninglight.jpg",
+  "credit": {
+   "title": "A Concert",
+   "date": "1820–30",
+   "artist": "Granddaughters of Dr. Samuel Parr",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/386398"
+  }
+ },
+ {
+  "id": "homeinterior",
+  "label": "Home",
+  "group": "gentle",
+  "words": [
+   "cozy",
+   "loving"
+  ],
+  "occasions": [
+   "memorial",
+   "life",
+   "birthday"
+  ],
+  "file": "homeinterior.jpg",
+  "credit": {
+   "title": "Woman with a Pink",
+   "date": "early 1660s",
+   "artist": "Rembrandt (Rembrandt van Rijn)",
+   "source": "The Metropolitan Museum of Art",
+   "license": "Public domain (CC0)",
+   "url": "https://www.metmuseum.org/art/collection/search/437402"
+  }
+ }
+]

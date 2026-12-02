@@ -28,6 +28,7 @@ import * as pay from "./lib/payments.js";
 import * as visits from "./lib/visits.js";
 import * as alerts from "./lib/alerts.js";
 import * as safety from "./lib/safety.js";
+import { moodSet, tileById } from "./lib/moodboard.js";
 import { DATA_DIR, ROOT, ensureDir, ffmpeg, newId, probeDuration, sortByDate } from "./lib/util.js";
 
 const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")).version;
@@ -546,6 +547,17 @@ app.patch("/api/projects/:id", wrap(async (req, res) => {
     p.settings.episodeSeconds = Math.max(180, Math.min(1800, Number(p.settings.episodeSeconds) || 600));
     if (!["serious", "humorous", "teachable"].includes(p.settings.tone)) p.settings.tone = "serious";
     if (!["480p", "720p", "1080p"].includes(p.settings.quality)) p.settings.quality = "720p";
+  }
+  if ("occasion" in b) {
+    p.occasion = OCCASION_KEYS.includes(b.occasion) ? b.occasion : "";
+    p.occasionGuessed = false;
+  }
+  if (b.onePager && typeof b.onePager === "object" && p.onePager) {
+    const o = b.onePager;
+    for (const k of ["kicker", "headline", "subtitle", "eventLine", "closing", "details"]) if (k in o) p.onePager[k] = String(o[k] ?? "").slice(0, 600);
+    if (Array.isArray(o.paragraphs)) p.onePager.paragraphs = o.paragraphs.slice(0, 6).map((x) => String(x ?? "").slice(0, 2000));
+    if (Array.isArray(o.timeline)) p.onePager.timeline = o.timeline.slice(0, 6).map((x) => ({ year: String(x?.year ?? "").slice(0, 20), caption: String(x?.caption ?? "").slice(0, 120), photoId: String(x?.photoId ?? "").slice(0, 40) }));
+    if ("coverPhotoId" in o) p.onePager.coverPhotoId = String(o.coverPhotoId || "").slice(0, 40);
   }
   if (Array.isArray(b.timeline)) {
     p.timeline = b.timeline.slice(0, 300).map((e) => ({
@@ -1120,6 +1132,165 @@ app.post("/api/projects/:id/render/:version", wrap(async (req, res) => {
   if (busyWith(p, "render", version)) throw Object.assign(new Error(`${versionLabel(version)} is already rendering or queued.`), { status: 409 });
   usage.checkRender(req.bill, [version], activeRenders(req.bill));
   res.json(jobView(renderJob(p, version)));
+}));
+
+// ---------- storyboard first: occasion, mood board, theme, storyboard, one-pager ----------
+const OCCASION_KEYS = Object.keys(ai.OCCASIONS);
+const GRADES = ["warm", "sepia", "bw", "bright", "natural"];
+const SB_STATUS = ["ready", "guessed", "missing"];
+const GAP_KINDS = ["choice", "words", "photos", "person"];
+const clip = (v, n) => String(v ?? "").slice(0, n);
+
+app.get("/api/moodboard", (req, res) => {
+  const occasion = OCCASION_KEYS.includes(req.query.occasion) ? req.query.occasion : "";
+  const liked = String(req.query.liked || "").split(",").filter((id) => tileById(id));
+  const round = Math.max(0, Math.min(5, Number(req.query.round) || 0));
+  res.json(moodSet(occasion, { liked, round }));
+});
+
+/** The pictures the maker tapped (and any words) → a theme for the whole film, applied to its settings. */
+app.post("/api/projects/:id/theme", wrap(async (req, res) => {
+  needAI(req);
+  const p = P(req);
+  const hearts = (Array.isArray(req.body?.hearts) ? req.body.hearts : []).map(tileById).filter(Boolean).slice(0, 20);
+  const words = clip(req.body?.words, 500).trim();
+  if (!hearts.length && !words) throw Object.assign(new Error("Tap at least one picture, or say it in your own words."), { status: 400 });
+  const t = await ai.themeFromHearts(p, hearts, words);
+  const seconds = Math.max(60, Math.min(900, Math.round(Number(t.seconds) || ai.OCCASIONS[ai.occasionOf(p)].seconds)));
+  p.theme = {
+    line: clip(t.line, 400), look: clip(t.look, 200), grade: GRADES.includes(t.grade) ? t.grade : "natural",
+    musicMood: clip(t.musicMood, 200), narrator: clip(t.narrator, 200), narration: clip(t.narration, 600),
+    seconds, hearts: hearts.map((x) => x.id), words, createdAt: new Date().toISOString(),
+  };
+  if (["serious", "humorous", "teachable"].includes(t.tone)) p.settings.tone = t.tone;
+  p.settings.includeArchival = !!t.includeArchival;
+  p.settings.includeArt = !!t.includeArt;
+  if (seconds <= 300) p.settings.shortSeconds = Math.max(30, seconds);
+  else p.settings.longSeconds = Math.min(1800, seconds);
+  saveProject(p);
+  res.json(publicProject(p));
+}));
+
+/** Waits (up to a few minutes) for photos still being looked at, so the storyboard sees them all. */
+async function photosSettled(p, log) {
+  for (let i = 0; i < 90 && activeJobs(p.id).some((j) => j.type === "photos"); i++) {
+    if (i === 0) log("Waiting for the photos to finish being read…");
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+}
+
+app.post("/api/projects/:id/storyboard", wrap(async (req, res) => {
+  needAI(req);
+  const p = P(req);
+  if (p.kind === "documentary") throw Object.assign(new Error("Documentaries start from your own script."), { status: 400 });
+  if (!p.photos.length && !p.documents.length && !p.timeline.length) throw Object.assign(new Error("Add some photos first."), { status: 400 });
+  if (busyWith(p, "storyboard")) throw Object.assign(new Error("The storyboard is already being drafted."), { status: 409 });
+  const by = req.user.username;
+  const job = startJob({ projectId: p.id, type: "storyboard", label: "Drafting your storyboard" }, async ({ log, progress }) => {
+    progress(0.05);
+    await photosSettled(p, log);
+    progress(0.2);
+    log("Looking at the photos and drafting the scenes…");
+    const d = await ai.draftStoryboard(p);
+    const photoIds = new Set(p.photos.map((ph) => ph.id));
+    const gaps = d.gaps.slice(0, 8).map((g) => ({
+      id: newId(6), question: clip(g.question, 300), why: clip(g.why, 400), kind: GAP_KINDS.includes(g.kind) ? g.kind : "words",
+      options: g.options.slice(0, 4).map((o) => clip(o, 80)).filter(Boolean), ifSkipped: clip(g.ifSkipped, 300), answer: null, answeredBy: null, answeredAt: null,
+    }));
+    // answers to the same question survive a redraft
+    const was = Object.fromEntries((p.storyboard?.gaps || []).filter((g) => g.answer).map((g) => [g.question, g]));
+    for (const g of gaps) if (was[g.question]) Object.assign(g, { answer: was[g.question].answer, answeredBy: was[g.question].answeredBy, answeredAt: was[g.question].answeredAt });
+    const used = new Set();
+    const scenes = d.scenes.slice(0, 20).map((s) => {
+      // each question sits on one scene (the first that points at it)
+      let gap = gaps[Math.round(s.gapIndex)] || null;
+      if (gap && used.has(gap.id)) gap = null;
+      if (gap) used.add(gap.id);
+      return {
+        id: newId(6), title: clip(s.title, 120), years: clip(s.years, 40), place: clip(s.place, 120), summary: clip(s.summary, 500),
+        photoIds: s.photoIds.filter((id) => photoIds.has(id)).slice(0, 6), status: SB_STATUS.includes(s.status) ? s.status : "guessed", gapId: gap?.id || null,
+      };
+    });
+    // a question no scene points at is still asked, attached to the nearest missing or guessed scene
+    for (const g of gaps) if (!scenes.some((s) => s.gapId === g.id)) { const s = scenes.find((x) => !x.gapId && x.status !== "ready"); if (s) s.gapId = g.id; }
+    if (!p.occasion && OCCASION_KEYS.includes(d.occasionGuess)) { p.occasion = d.occasionGuess; p.occasionGuessed = true; }
+    p.storyboard = { title: clip(d.title, 120), logline: clip(d.logline, 400), subjectGuess: clip(d.subjectGuess, 300), scenes, gaps, createdAt: new Date().toISOString(), createdBy: by };
+    saveProject(p);
+    progress(1);
+  });
+  res.json(jobView(job));
+}));
+
+/** An answer to one of the storyboard's questions: words, a tapped option, "skip", or "" to open it again. */
+app.post("/api/projects/:id/storyboard/gaps/:gid", wrap(async (req, res) => {
+  const p = P(req);
+  const g = p.storyboard?.gaps.find((x) => x.id === req.params.gid);
+  if (!g) throw Object.assign(new Error("That question is no longer on the storyboard."), { status: 404 });
+  const answer = clip(req.body?.answer, 2000).trim();
+  g.answer = answer || null;
+  g.answeredBy = answer ? req.user.username : null;
+  g.answeredAt = answer ? new Date().toISOString() : null;
+  saveProject(p);
+  res.json(publicProject(p));
+}));
+
+/** From the storyboard straight to a film: picks a narrator if none, writes the script, then renders it. */
+app.post("/api/projects/:id/storyboard/film", wrap(async (req, res) => {
+  const p = P(req);
+  if (!p.storyboard) throw Object.assign(new Error("Draft the storyboard first."), { status: 400 });
+  needAI(req);
+  const version = (p.theme?.seconds || ai.OCCASIONS[ai.occasionOf(p)].seconds) <= 300 ? "short" : "long";
+  if (busyWith(p, "script", version) || busyWith(p, "render", version)) throw Object.assign(new Error("This film is already being made."), { status: 409 });
+  usage.checkRender(req.bill, [version], activeRenders(req.bill));
+  const job = startJob({ projectId: p.id, type: "script", version, label: "Writing your film" }, async ({ log, progress }) => {
+    progress(0.05);
+    await photosSettled(p, log);
+    if (!p.settings.voice) {
+      log("Choosing a narrator…");
+      try {
+        const voices = await castingShortlist(p.person.language || "en");
+        const pick = await ai.castVoice(p, voices);
+        const v = voices.find((x) => x.id === pick.voiceId);
+        if (v) {
+          p.settings.voice = { provider: v.provider, id: v.id, label: v.label, rate: Math.round(pick.rate || 0), pitch: Math.round(pick.pitch || 0) };
+          p.settings.voiceRationale = pick.rationale;
+        }
+      } catch (e) {
+        log(`Narrator: ${e.message}; using the default voice.`);
+      }
+    }
+    await writeVersionScript(p, version, { log, progress });
+    progress(1);
+    renderJob(p, version);
+  });
+  res.json(jobView(job));
+}));
+
+app.post("/api/projects/:id/onepager", wrap(async (req, res) => {
+  needAI(req);
+  const p = P(req);
+  if (!p.photos.length && !p.storyboard && !Object.keys(p.scripts).length) throw Object.assign(new Error("Add some photos first."), { status: 400 });
+  const details = clip(req.body?.details ?? p.onePager?.details, 600).trim();
+  const t = await ai.onePagerText(p, details);
+  const photoIds = new Set(p.photos.map((ph) => ph.id));
+  const pid = (id) => (photoIds.has(id) ? id : "");
+  p.onePager = {
+    kicker: clip(t.kicker, 120), headline: clip(t.headline, 120), subtitle: clip(t.subtitle, 200), eventLine: clip(t.eventLine, 300),
+    paragraphs: t.paragraphs.slice(0, 4).map((x) => clip(x, 2000)), timeline: t.timeline.slice(0, 5).map((x) => ({ year: clip(x.year, 20), caption: clip(x.caption, 120), photoId: pid(x.photoId) })),
+    coverPhotoId: pid(t.coverPhotoId) || p.photos.find((ph) => ph.include !== false)?.id || "", closing: clip(t.closing, 300), details, createdAt: new Date().toISOString(),
+  };
+  saveProject(p);
+  res.json(publicProject(p));
+}));
+
+/** A QR code (SVG) for the film's public watch page, for the printed one-pager. */
+app.get("/api/projects/:id/qr.svg", wrap(async (req, res) => {
+  const p = P(req);
+  const QR = await import("qrcode").catch(() => null);
+  if (!QR) throw Object.assign(new Error("QR codes aren't available on this server."), { status: 503 });
+  const svg = await QR.default.toString(`${origin(req)}/watch/${p.id}`, { type: "svg", margin: 1, errorCorrectionLevel: "M" });
+  res.setHeader("Content-Type", "image/svg+xml");
+  res.send(svg);
 }));
 
 // ---------- film versions (every render is kept until deleted) ----------

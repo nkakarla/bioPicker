@@ -73,9 +73,20 @@ const DOC_STEPS = [
   ["script", "Script & media"],
   ["render", "Render film"],
 ];
+// storyboard first (2.6): the quick way to a film; the eight steps above stay under "Advanced"
+const QUICK = [
+  ["start", "What it's for"],
+  ["photos", "Photos"],
+  ["mood", "Mood & theme"],
+  ["board", "Storyboard"],
+  ["print", "One-pager"],
+];
 const isDoc = () => P?.kind === "documentary";
-const steps = () => (isDoc() ? DOC_STEPS : STEPS);
-const firstStep = (kind) => (kind === "documentary" ? "story" : "person");
+const steps = () => (isDoc() ? DOC_STEPS : [...QUICK, ...STEPS]);
+const firstStep = (kind) => (kind === "documentary" ? "story" : "start");
+/** Where a biopic opens when no step is named: its film, its storyboard, the old steps for work begun there, else the start. */
+const landingStep = (p) =>
+  p.films?.length ? "render" : p.kind === "documentary" ? "story" : p.storyboard ? "board" : p.timeline?.length || p.interview?.length ? "person" : "start";
 
 const recent = () => {
   try {
@@ -111,7 +122,7 @@ function route() {
       .then((p) => {
         P = p;
         // opened without a step: a finished film opens on the player, anything else at the start
-        if (!m[2]) step = p.films?.length ? "render" : firstStep(p.kind);
+        if (!m[2]) step = landingStep(p);
         remember(P);
         render();
         watchJobs();
@@ -461,7 +472,8 @@ function renderProjBar() {
   const bar = $("#projBar");
   fill(bar);
   if (!P) return;
-  bar.append(
+  // append() would print null slots as the word "null"; fill() skips them
+  fill(bar,
     h("span", { class: "muted small" }, isDoc() ? "Documentary" : "Biopic of"),
     h("b", {}, P.person.name || "Untitled"),
     !isOwner()
@@ -489,13 +501,17 @@ function renderSteps() {
     style: !!P.settings.voice,
     script: Object.keys(P.scripts).length > 0,
     render: Object.keys(P.renders).length > 0,
+    start: !!P.occasion,
+    photos: P.photos.length > 0,
+    mood: !!P.theme,
+    board: !!P.storyboard,
+    print: !!P.onePager,
   };
-  steps().forEach(([k, label], i) =>
-    nav.append(
-      h("button", { class: (k === step ? "on " : "") + (done[k] ? "done" : ""), onclick: () => go(k), "aria-current": k === step ? "step" : null },
-        h("span", { class: "n" }, done[k] && k !== step ? "✓" : i + 1), label),
-    ),
-  );
+  const button = ([k, label], i) =>
+    h("button", { class: (k === step ? "on " : "") + (done[k] ? "done" : ""), onclick: () => go(k), "aria-current": k === step ? "step" : null },
+      h("span", { class: "n" }, done[k] && k !== step ? "✓" : i + 1), label);
+  if (isDoc()) return DOC_STEPS.forEach((s, i) => nav.append(button(s, i)));
+  nav.append(...QUICK.map(button), h("div", { class: "stepgroup" }, "Advanced"), ...STEPS.map(button));
 }
 
 function render() {
@@ -506,7 +522,8 @@ function render() {
   if (!P) return;
   const views = isDoc()
     ? { story: vStory, media: vMedia, history: vResearch, style: vStyle, script: vScript, render: vRender }
-    : { person: vPerson, media: vMedia, timeline: vTimeline, interview: vInterview, history: vHistory, style: vStyle, script: vScript, render: vRender };
+    : { start: vStart, photos: vPhotos, mood: vMood, board: vBoard, print: vPrint,
+        person: vPerson, media: vMedia, timeline: vTimeline, interview: vInterview, history: vHistory, style: vStyle, script: vScript, render: vRender };
   const scrollY = window.scrollY;
   const active = document.activeElement?.id;
   fill(main, 
@@ -533,11 +550,11 @@ function renderHome() {
   fill(main, 
     h("div", { class: "hero" },
       h("h1", {}, "Every life is a film."),
-      h("p", {}, "Make a biopic of someone's life, or a documentary from your own story. BioPicker researches the history around it, casts a narrator, and cuts a Ken Burns–style film with your pictures, public-domain newsreels, maps and music."),
+      h("p", {}, "A film for a milestone birthday, a retirement, a wedding or anniversary, a celebration of life, or just a life story. Add photos, tap a few pictures that feel right, and BioPicker drafts the whole film for you to check, with a printable one-pager for the event."),
       h("div", { class: "starts" },
         h("div", { class: "start" },
           h("b", {}, "A biopic"),
-          h("span", { class: "small muted" }, "Someone's life, from photos, documents and an interview."),
+          h("span", { class: "small muted" }, "Someone's life, for any occasion. Start from photos; everything else is optional."),
           h("div", { class: "row" },
             h("input", { id: "newName", placeholder: "Whose story? e.g. Grandma Rose Alvarez" }),
             h("button", { class: "btn primary", onclick: () => newProject("biopic") }, "Start a biopic"))),
@@ -1156,6 +1173,333 @@ async function pickPhotosNative() {
   } catch (e) {
     toast(e.message, true);
   }
+}
+
+// ---------- storyboard first: what it's for, photos, mood & theme, storyboard, one-pager ----------
+const OCCASIONS = [
+  ["life", "Life story", "A documentary of a whole life"],
+  ["birthday", "Milestone birthday", "A warm, funny tribute for the party"],
+  ["retire", "Retirement", "A proud career story for the send-off"],
+  ["wedding", "Wedding or anniversary", "Two lives that meet"],
+  ["memorial", "Memorial", "Gentle and respectful, for a celebration of life"],
+  ["fun", "Just for fun", "Short and playful"],
+];
+const occasionLabel = (k) => OCCASIONS.find((o) => o[0] === k)?.[1] || "";
+const thumbOf = (id) => {
+  const ph = P.photos.find((x) => x.id === id);
+  return ph ? fileUrl("thumbs", ph.file) : null;
+};
+const savePatch = (body) => patch(body, 0);
+
+function vStart() {
+  const pick = async (k) => {
+    P.occasion = k;
+    await savePatch({ occasion: k });
+    go("photos");
+  };
+  return h("section", { class: "quick" },
+    aiWarn(),
+    h("h1", {}, "What's this film for?"),
+    h("p", { class: "lead" }, "Pick one, or let your photos decide. You can change it any time."),
+    h("label", { class: "qfield" }, "Who is it about?",
+      h("input", { value: P.person.name || "", placeholder: "Their name, as you'd say it in the film", oninput: (e) => { P.person.name = e.target.value; patch({ person: { name: e.target.value } }); } })),
+    h("div", { class: "occasions", role: "radiogroup", "aria-label": "What the film is for" },
+      ...OCCASIONS.map(([k, t, d]) => h("button", { class: "occ" + (P.occasion === k ? " on" : ""), role: "radio", "aria-checked": P.occasion === k, onclick: () => pick(k) },
+        h("span", { class: "t" }, t), h("span", { class: "d" }, d)))),
+    h("button", { class: "btn wide dashed", onclick: () => pick("") }, "Not sure: look at my photos and suggest"),
+  );
+}
+
+/** "A life from the 1940s to today, mostly in Ohio": read from the photos' dates and places, no AI needed. */
+function photoSummary() {
+  const years = P.photos.map((ph) => Number(String(ph.date || ph.ai?.estimatedYearRange || "").slice(0, 4))).filter((y) => y > 1800 && y < 2100);
+  const places = {};
+  for (const ph of P.photos) if (ph.place) { const k = ph.place.split(",").slice(-2).join(",").trim(); places[k] = (places[k] || 0) + 1; }
+  const top = Object.entries(places).sort((a, b) => b[1] - a[1]).slice(0, 2).map((x) => x[0]);
+  if (!years.length && !top.length) return "";
+  const from = years.length ? Math.floor(Math.min(...years) / 10) * 10 : null;
+  const to = years.length ? Math.max(...years) : null;
+  const span = from ? `photos from the ${from}s to ${to >= new Date().getFullYear() - 1 ? "today" : to}` : "photos";
+  return `Looks like: ${span}${top.length ? `, mostly in ${top.join(" and ")}` : ""}.`;
+}
+
+function vPhotos() {
+  const read = P.photos.filter((ph) => ph.ai).length;
+  const busy = (P.jobs || []).some((j) => j.type === "photos");
+  const summary = photoSummary();
+  return h("section", { class: "quick" },
+    h("h1", {}, "Add the photos"),
+    h("p", { class: "lead" }, "10 to 200 photos is plenty. Old letters, programs or a résumé help too. Keep adding any time, even from the storyboard."),
+    dropZone(native ? "📷  Tap to choose photos (their dates and places come along)" : "📷  Drop photos here or click to choose", "image/*", true,
+      (f) => uploadFiles(`api/projects/${P.id}/photos`, "photos", f).catch((e) => toast(e.message, true)), "qPhotoInput", native ? pickPhotosNative : null),
+    h("p", { class: "small muted rules-note" }, "Only add photos you have the right to use. Every film is checked against our ", h("a", { href: "terms.html#rules", target: "_blank" }, "content rules"), "."),
+    P.photos.length
+      ? h("div", { class: "card" },
+          h("div", { class: "row" }, h("b", {}, `${P.photos.length} photo${P.photos.length === 1 ? "" : "s"} added`), h("span", { class: "spacer" }),
+            h("a", { href: "#", class: "small", onclick: (e) => { e.preventDefault(); go("media"); } }, "Captions, dates and documents")),
+          h("div", { class: "progress", "aria-label": "Photos read" }, h("div", { style: `width:${Math.round((read / P.photos.length) * 100)}%` })),
+          h("div", { class: "small muted" }, busy || read < P.photos.length ? `Reading dates, places and what each photo shows (${read} of ${P.photos.length}). This keeps going while you carry on.` : "Every photo has been read."),
+          summary ? h("div", { class: "small gold" }, summary) : null,
+          h("div", { class: "qthumbs" }, ...P.photos.slice(0, 24).map((ph) => h("img", { src: fileUrl("thumbs", ph.file), alt: ph.caption || "", loading: "lazy" }))),
+          P.photos.length > 24 ? h("div", { class: "small muted" }, `and ${P.photos.length - 24} more`) : null)
+      : null,
+    h("div", { class: "row end" }, h("button", { class: "btn primary", disabled: !P.photos.length, onclick: () => go("mood") }, "Next: pick a mood →")),
+  );
+}
+
+// the mood board's pictures and taps live in the page until the theme is made
+const mood = { tiles: null, hearts: null, round: 0, forProject: null, loading: false, making: false, words: "" };
+async function loadMood(next = false) {
+  mood.loading = true;
+  try {
+    const q = new URLSearchParams({ occasion: P.occasion || "", round: String(mood.round), liked: [...mood.hearts].join(",") });
+    const fresh = await api("GET", `api/moodboard?${q}`);
+    // "More like these" keeps the hearted pictures on screen and adds new ones
+    mood.tiles = next ? [...mood.tiles.filter((t) => mood.hearts.has(t.id)), ...fresh].slice(0, 24) : fresh;
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    mood.loading = false;
+    if (step === "mood") render();
+  }
+}
+
+function vMood() {
+  if (mood.forProject !== P.id) {
+    Object.assign(mood, { tiles: null, hearts: new Set(P.theme?.hearts || []), round: 0, forProject: P.id, words: P.theme?.words || "" });
+  }
+  if (!mood.tiles && !mood.loading) loadMood();
+  const makeTheme = async () => {
+    mood.making = true;
+    render();
+    try {
+      P = await api("POST", `api/projects/${P.id}/theme`, { hearts: [...mood.hearts], words: mood.words });
+    } catch (e) {
+      toast(e.message, true);
+    }
+    mood.making = false;
+    render();
+    $("#themeCard")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
+  const toBoard = async () => {
+    go("board");
+    if (!P.storyboard && !(P.jobs || []).some((j) => j.type === "storyboard")) startStoryboard();
+  };
+  const t = P.theme;
+  return h("section", { class: "quick" },
+    aiWarn(),
+    h("h1", {}, "Tap what feels right"),
+    h("p", { class: "lead" }, "No need to explain. Tap the pictures that feel like the film you want, and skip the rest."),
+    mood.tiles
+      ? h("div", { class: "moodgrid" },
+          ...mood.tiles.map((tile) => {
+            const on = mood.hearts.has(tile.id);
+            return h("button", {
+              class: "mood" + (on ? " on" : ""), "aria-pressed": on, title: `${tile.credit?.title || ""}${tile.credit?.date ? ", " + tile.credit.date : ""} · The Met, public domain`,
+              onclick: () => { on ? mood.hearts.delete(tile.id) : mood.hearts.add(tile.id); render(); },
+            }, h("img", { src: `moodboard/${tile.file}`, alt: "", loading: "lazy" }), h("span", { class: "lbl" }, tile.label), on ? h("span", { class: "heart", "aria-hidden": "true" }, "♥") : null);
+          }))
+      : h("p", { class: "muted" }, "Loading pictures…"),
+    h("div", { class: "row" },
+      h("button", { class: "btn", disabled: !mood.hearts.size || mood.loading, onclick: () => { mood.round++; loadMood(true); } }, "More like these"),
+      h("span", { class: "small muted" }, mood.hearts.size ? `${mood.hearts.size} picked` : "Pictures: The Metropolitan Museum of Art, public domain")),
+    h("label", { class: "qfield" }, "Or say it your way (optional)",
+      h("input", { value: mood.words, placeholder: "e.g. less sad, more jazz, like an old Hollywood movie", oninput: (e) => (mood.words = e.target.value) })),
+    h("div", { class: "row end" },
+      h("button", { class: "btn primary", disabled: mood.making || (!mood.hearts.size && !mood.words.trim()), onclick: makeTheme }, mood.making ? "Reading your picks…" : t ? "Update the theme" : "Done: show me the theme")),
+    t
+      ? h("div", { class: "card themecard", id: "themeCard" },
+          h("div", { class: "small muted" }, "Here's the feel we heard"),
+          h("div", { class: "themeline" }, t.line),
+          h("div", { class: "themeparts" },
+            ...[["Look", t.look], ["Music", t.musicMood], ["Narrator", t.narrator], ["Length", `About ${Math.round(t.seconds / 60)} minute${t.seconds >= 90 ? "s" : ""}`]]
+              .map(([k, v]) => h("div", {}, h("div", { class: "k" }, k), h("div", {}, v)))),
+          h("div", { class: "row end" },
+            h("span", { class: "small muted" }, "Not quite? Tap again or add words above, then update."),
+            h("button", { class: "btn primary", onclick: toBoard }, P.storyboard ? "Back to the storyboard →" : "That's it: draft my storyboard →")))
+      : null,
+  );
+}
+
+async function startStoryboard() {
+  try {
+    const job = await api("POST", `api/projects/${P.id}/storyboard`);
+    P.jobs = [...(P.jobs || []), job];
+    render();
+    watchJob(job);
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+async function answerGap(g, answer) {
+  try {
+    P = await api("POST", `api/projects/${P.id}/storyboard/gaps/${g.id}`, { answer });
+    render();
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+function gapBox(g) {
+  if (g.answer) {
+    return h("div", { class: "gap done" },
+      h("div", { class: "small muted" }, g.question),
+      h("div", {}, g.answer === "skip" ? h("i", { class: "muted" }, `Skipped. ${g.ifSkipped}`) : `“${g.answer}”`,
+        g.answeredBy && g.answeredBy !== ME?.username ? h("span", { class: "small muted" }, ` · from ${g.answeredBy}`) : null),
+      h("button", { class: "btn sm ghost", onclick: () => answerGap(g, "") }, "Change"));
+  }
+  const input = h("input", { placeholder: g.kind === "person" ? "Their name and who they are" : "A few words is plenty", "aria-label": g.question });
+  const send = () => input.value.trim() && answerGap(g, input.value.trim());
+  input.addEventListener("keydown", (e) => e.key === "Enter" && send());
+  return h("div", { class: "gap" },
+    h("div", { class: "q" }, g.question),
+    g.why ? h("div", { class: "small muted" }, g.why) : null,
+    g.options?.length ? h("div", { class: "row" }, ...g.options.map((o) => h("button", { class: "btn sm chip", onclick: () => answerGap(g, o) }, o))) : null,
+    h("div", { class: "row" }, input, h("button", { class: "btn sm", onclick: send }, "Save")),
+    h("div", { class: "row" },
+      h("button", { class: "btn sm ghost", onclick: () => go("photos") }, "Add photos for this"),
+      h("button", { class: "btn sm ghost", title: g.ifSkipped, onclick: () => answerGap(g, "skip") }, "Skip, you decide")),
+  );
+}
+
+function vBoard() {
+  const sb = P.storyboard;
+  const drafting = (P.jobs || []).some((j) => j.type === "storyboard");
+  const making = (P.jobs || []).some((j) => j.type === "render" || (j.type === "script" && j.label === "Writing your film"));
+  if (!sb) {
+    return h("section", { class: "quick" },
+      aiWarn(),
+      h("h1", {}, "Your storyboard"),
+      h("p", { class: "lead" }, "The whole film at a glance, drafted from your photos: the scenes in order, what we guessed, and the few missing pieces worth filling in, in any order."),
+      drafting
+        ? h("div", { class: "card" }, h("b", {}, "Drafting your storyboard…"), h("div", { class: "small muted" }, "About a minute. You can keep adding photos meanwhile."))
+        : h("div", { class: "card" },
+            P.photos.length ? null : h("p", { class: "muted" }, "Add some photos first, so there's something to work from."),
+            h("button", { class: "btn primary", disabled: !P.photos.length, onclick: startStoryboard }, "Draft my storyboard"),
+            P.theme ? null : h("div", { class: "small muted", style: "margin-top:8px" }, "Tip: pick a mood first, and the storyboard will match it.")),
+    );
+  }
+  const gapOf = (s) => (s.gapId ? sb.gaps.find((g) => g.id === s.gapId) : null);
+  const open = sb.gaps.filter((g) => !g.answer).length;
+  const filled = sb.scenes.length - sb.scenes.filter((s) => { const g = gapOf(s); return g && !g.answer; }).length;
+  const chip = (s) => {
+    const g = gapOf(s);
+    if (g?.answer === "skip") return ["Skipped", "skip"];
+    if (g?.answer) return ["Filled in", "ready"];
+    if (s.status === "missing") return ["Missing piece", "missing"];
+    if (s.status === "guessed") return ["Guessed · check", "guessed"];
+    return ["Ready", "ready"];
+  };
+  const makeFilm = async () => {
+    try {
+      const job = await api("POST", `api/projects/${P.id}/storyboard/film`);
+      P.jobs = [...(P.jobs || []), job];
+      toast(open ? "Making your film. Open questions are kept short and general." : "Making your film. We'll let you know when it's ready.");
+      render();
+      watchJob(job, { onDone: () => watchJobs() });
+    } catch (e) {
+      toast(e.message, true);
+    }
+  };
+  return h("section", { class: "quick board" },
+    aiWarn(),
+    h("h1", {}, sb.title || P.person.name || "Your film"),
+    h("p", { class: "lead" },
+      [occasionLabel(P.occasion) || "Film", P.occasionGuessed ? "(guessed from the photos)" : null, `${sb.scenes.length} scenes`, P.theme ? `about ${Math.round(P.theme.seconds / 60)} min` : null].filter(Boolean).join(" · "),
+      " ", h("a", { href: "#", onclick: (e) => { e.preventDefault(); go("start"); } }, "change"),
+      sb.logline ? h("span", { class: "block" }, sb.logline) : null,
+      P.theme ? h("span", { class: "block gold" }, P.theme.line) : null),
+    h("div", { class: "card meter" },
+      h("b", {}, open ? `Ready to make · ${open} optional question${open === 1 ? "" : "s"} would make it richer` : "Ready to make · every question answered"),
+      h("div", { class: "progress" }, h("div", { style: `width:${Math.round((filled / sb.scenes.length) * 100)}%` }))),
+    h("ol", { class: "scenes" },
+      ...sb.scenes.map((s, i) => {
+        const g = gapOf(s);
+        const [label, cls] = chip(s);
+        const thumbs = (s.photoIds || []).map(thumbOf).filter(Boolean);
+        return h("li", { class: "scene " + cls },
+          h("div", { class: "pics" + (thumbs.length ? "" : " empty") }, thumbs.length ? thumbs.slice(0, 3).map((src) => h("img", { src, alt: "", loading: "lazy" })) : h("span", { "aria-hidden": "true" }, "+")),
+          h("div", { class: "body" },
+            h("div", { class: "row" }, h("span", { class: "small muted" }, `Scene ${i + 1}`), h("span", { class: "tag " + cls }, label)),
+            h("div", { class: "st" }, s.title),
+            h("div", { class: "small muted" }, [s.years, s.place].filter(Boolean).join(" · ")),
+            h("div", { class: "small" }, s.summary),
+            g ? gapBox(g) : null));
+      })),
+    h("div", { class: "card filmbar" },
+      h("div", { class: "row" },
+        h("button", { class: "btn primary", disabled: making, onclick: makeFilm }, making ? "Your film is being made…" : "Make the film"),
+        h("button", { class: "btn", onclick: () => go("print") }, "Printable one-pager"),
+        h("span", { class: "spacer" }),
+        h("button", { class: "btn ghost", disabled: drafting, onclick: () => { if (confirm("Draft the storyboard again from everything that's there now? Answers to the same questions are kept.")) startStoryboard(); } }, drafting ? "Redrafting…" : "Redraft")),
+      h("div", { class: "small muted" }, "Making the film counts as one of your films this month. The storyboard, the theme and the one-pager are free. ",
+        "Want more control? The Advanced steps (interview, timeline, voices, script) are in the menu."),
+      P.films?.length ? h("div", { class: "small" }, h("a", { href: "#", onclick: (e) => { e.preventDefault(); go("render"); } }, `Watch your film${P.films.length > 1 ? "s" : ""} →`)) : null),
+  );
+}
+
+function vPrint() {
+  const o = P.onePager;
+  let writing = false;
+  const details = h("input", { value: o?.details || "", placeholder: "e.g. Saturday, December 12, 2026 at the Elks Lodge, Columbus", "aria-label": "Event details" });
+  const write = async (btn) => {
+    if (writing) return;
+    writing = true;
+    btn.disabled = true;
+    btn.textContent = "Writing…";
+    try {
+      P = await api("POST", `api/projects/${P.id}/onepager`, { details: details.value });
+      render();
+    } catch (e) {
+      toast(e.message, true);
+      btn.disabled = false;
+      btn.textContent = "Try again";
+    }
+    writing = false;
+  };
+  const head = h("div", { class: "noprint" },
+    aiWarn(),
+    h("h1", {}, "Printable one-pager"),
+    h("p", { class: "lead" }, "One page to hand out at the event, or to mail to people who aren't online: a cover photo, the story in a few paragraphs, a few moments in pictures, and a QR code to the film. Click any text to change it."),
+    h("label", { class: "qfield" }, "Event day, date and place (optional)", details),
+    h("div", { class: "row" },
+      h("button", { class: "btn primary", onclick: (e) => write(e.currentTarget) }, o ? "Write it again" : "Write my one-pager"),
+      o ? h("button", { class: "btn", onclick: () => window.print() }, "Print or save as PDF") : null),
+  );
+  if (!o) return h("section", { class: "quick" }, head);
+  const edit = (key, tag, cls, text) =>
+    h(tag, { class: cls, contenteditable: "true", spellcheck: "true", onblur: (e) => { const v = e.target.innerText.trim(); if (v !== o[key]) { o[key] = v; patch({ onePager: { [key]: v } }); } } }, text);
+  const cover = thumbOf(o.coverPhotoId);
+  const photoFull = (id) => { const ph = P.photos.find((x) => x.id === id); return ph ? fileUrl("uploads", ph.file) : null; };
+  const qr = P.public && P.films?.length;
+  return h("section", { class: "quick" },
+    head,
+    h("article", { class: "onepager" },
+      h("div", { class: "op-top" },
+        cover ? h("img", { class: "op-cover", src: photoFull(o.coverPhotoId) || cover, alt: "" }) : null,
+        h("div", { class: "op-title" },
+          edit("kicker", "div", "op-kicker", o.kicker),
+          edit("headline", "h2", "op-headline", o.headline),
+          edit("subtitle", "div", "op-sub", o.subtitle),
+          h("div", { class: "op-rule" }),
+          edit("eventLine", "div", "op-event", o.eventLine))),
+      h("div", { class: "op-story" },
+        ...o.paragraphs.map((t, i) => h("p", { contenteditable: "true", onblur: (e) => { const v = e.target.innerText.trim(); if (v !== o.paragraphs[i]) { o.paragraphs[i] = v; patch({ onePager: { paragraphs: [...o.paragraphs] } }); } } }, t))),
+      h("div", { class: "op-strip" },
+        ...o.timeline.map((m, i) => h("figure", {},
+          m.photoId && thumbOf(m.photoId) ? h("img", { src: thumbOf(m.photoId), alt: "" }) : h("div", { class: "op-nopic" }),
+          h("figcaption", {}, h("b", { contenteditable: "true", onblur: (e) => { o.timeline[i].year = e.target.innerText.trim(); patch({ onePager: { timeline: o.timeline } }); } }, m.year), " ",
+            h("span", { contenteditable: "true", onblur: (e) => { o.timeline[i].caption = e.target.innerText.trim(); patch({ onePager: { timeline: o.timeline } }); } }, m.caption))))),
+      edit("closing", "p", "op-closing", o.closing),
+      h("div", { class: "op-foot" },
+        qr ? h("img", { class: "op-qr", src: `api/projects/${P.id}/qr.svg`, alt: "QR code for the film" }) : null,
+        h("div", {},
+          h("div", { class: "op-watch" }, qr ? "Watch the film" : ""),
+          h("div", { class: "op-url" }, qr ? watchUrl(P.id) : "")),
+        h("span", { class: "op-made" }, "Made with BioPicker"))),
+    qr ? null : h("p", { class: "small muted noprint" }, "To print a QR code that opens the film, make the film first, then choose File ▸ Make public… Until then the page prints without one."),
+  );
 }
 
 // ---------- 1. person ----------
