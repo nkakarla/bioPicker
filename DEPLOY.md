@@ -16,6 +16,7 @@ Node 20+, ffmpeg/ffprobe on PATH, and `npm ci` after every pull.
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | optional: card payments on the website (see "Payments" below) |
 | `APPLE_BUNDLE_ID` | optional: the iPhone app's bundle id for In-App Purchase checks (default `com.eperf.biopicker`) |
 | `PUBLIC_URL` | optional: the site's address for Stripe's return links (default: the address the request came in on) |
+| `ACCOUNTS_URL`, `ACCOUNTS_KEY` | EPerf Accounts sign-in (2.7): `https://admin.eperf.ai` and the app key `biopicker:<secret>` from Admin ▸ Apps ▸ BioPicker ▸ New key. Without them BioPicker checks its own passwords (logged as "accounts simulated") |
 | `GEOIP=off` | optional: don't download the DB-IP place database (sign-in places then show as unknown) |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM` | optional: warning emails to the admin (free spots running out). Google Workspace / Gmail: `smtp.gmail.com`, `587`, the full address, and an app password (Google Account → Security → App passwords). Without them warnings only show in the admin panel |
 | `APNS_KEY_FILE`, `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_TOPIC` | optional: "your film is ready" notifications on iPhone. Key from developer.apple.com → Keys → APNs. `APNS_TEAM_ID=XKQ3C2A6A9`, `APNS_TOPIC=com.eperf.biopicker` |
@@ -80,3 +81,12 @@ node scripts/admin.js reports                # reports about public biopics
 node scripts/admin.js unpublish <projectId>  # take a public biopic down
 ```
 Reports also appear in the server log as `[report]`.
+
+## Moving accounts into EPerf Accounts (2.7, done once on 2026-12-04)
+
+1. **Export:** with the server stopped, run `node scripts/export-accounts.mjs nkakarla=nkakarla tester1=tester1 > x.json`.
+2. **Import:** on the Accounts server, run `node tools/import-users.mjs x.json` to preview, then add `--apply`. It prints the mapping.
+3. **Link:** run `node scripts/link-accounts.mjs mapping.json`, set `ACCOUNTS_URL` / `ACCOUNTS_KEY`, and start the server.
+4. **Clean up:** delete `x.json` and the mapping file.
+
+People keep their passwords. Accounts without an email are asked for one at admin.eperf.ai. The test is `node scripts/test-accounts.mjs <admin code dir>`.

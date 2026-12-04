@@ -756,15 +756,17 @@ function authInput(label, name, attrs = {}) {
 const authLinks = (...links) => h("p", { class: "small muted authlinks" }, ...links.flatMap((l, i) => (i ? [" · ", l] : [l])));
 const linkTo = (label, mode) => h("a", { href: "#", onclick: (e) => { e.preventDefault(); showAuth(mode); } }, label);
 
+// EPerf Accounts (admin.eperf.ai): one login for every EPerf app; new accounts, passwords and email are kept there
+const accountsLink = (path, label, cls = "") => h("a", { class: cls, href: `${health.accountsUrl}${path}`, target: "_blank", rel: "noopener" }, label);
 function authSignIn() {
   return [
     h("h1", {}, "Every life is a film."),
-    h("p", {}, "Sign in to your BioPicker studio."),
+    h("p", {}, health.accountsUrl ? "Sign in with your EPerf account, the same login as every EPerf app." : "Sign in to your BioPicker studio."),
     authForm(async (fd) => {
       const r = await api("POST", "api/auth/login", { username: fd.get("username"), password: fd.get("password") });
       signedIn(r.user);
     },
-      authInput("Username", "username", { autocomplete: "username", autocapitalize: "none", spellcheck: "false", required: true }),
+      authInput(health.accountsUrl ? "Username or email" : "Username", "username", { autocomplete: "username", autocapitalize: "none", spellcheck: "false", required: true }),
       authInput("Password", "password", { type: "password", autocomplete: "current-password", required: true }),
       h("button", { class: "btn primary", type: "submit" }, "Sign in")),
     authLinks(linkTo("Create an account", "signup"), linkTo("Forgot password?", "recover")),
@@ -772,6 +774,14 @@ function authSignIn() {
 }
 
 function authSignUp() {
+  if (health.accountsUrl) return [
+    h("h1", {}, "Create your account"),
+    h("p", {}, "BioPicker uses an EPerf account: one login for every EPerf app. Create it at EPerf Accounts, confirm the code we email you, then come back here and sign in."),
+    h("p", {}, accountsLink("/signup", "Create an EPerf account", "btn primary")),
+    h("p", { class: "small muted" }, "By creating an account you agree to the ", h("a", { href: "terms.html", target: "_blank" }, "Terms"), " and ", h("a", { href: "privacy.html", target: "_blank" }, "Privacy Policy"),
+      ", including that the photos, documents and details you add are processed by AI services (Anthropic's Claude) to write your biopic."),
+    authLinks(h("span", {}, "Have an account? "), linkTo("Sign in", "signin")),
+  ];
   return [
     h("h1", {}, "Create your account"),
     h("p", {}, "Your biopics, photos and films are private to your account unless you choose to share a film."),
@@ -792,6 +802,13 @@ function authSignUp() {
 }
 
 function authRecover() {
+  if (health.accountsUrl) return [
+    h("h1", {}, "Forgot your password?"),
+    h("p", {}, "Your password belongs to your EPerf account. Reset it there with a code we email you, then sign in here. Your biopics stay exactly as they are."),
+    h("p", {}, accountsLink("/forgot", "Reset my password", "btn primary")),
+    h("p", { class: "small muted" }, "No email on your account? Write to ", h("a", { href: "mailto:support@eperf.com?subject=BioPicker%20password" }, "support@eperf.com"), " with your username."),
+    authLinks(linkTo("Back to sign in", "signin")),
+  ];
   return [
     h("h1", {}, "Forgot your password?"),
     h("p", {}, "Email ", h("a", { href: "mailto:support@eperf.com?subject=BioPicker%20password" }, "support@eperf.com"), " with your username and we will help you get back in. Your biopics stay exactly as they are. Once you are signed in with a new password, change it under Account settings."),
@@ -997,13 +1014,16 @@ async function accountDialog() {
   const d = showDialog("Account",
     h("p", {}, "Signed in as ", h("b", {}, ME.username), h("span", { class: "muted small" }, ` · member since ${new Date(ME.createdAt).toLocaleDateString([], { dateStyle: "medium" })}`)),
     planSummary(mine),
+    ME.needsEmail && health.accountsUrl
+      ? h("div", { class: "card", style: "border-color:var(--gold)" }, "Your account has no email yet, so it can't be recovered if you forget your password. ", accountsLink("/account/email", "Add your email"), ".")
+      : null,
     h("div", { class: "acctacts" },
-      h("button", { class: "btn", onclick: () => reauthDialog("Change password", "Choose a new password. You'll stay signed in here; other devices are signed out.", [["New password", "newPassword", "password", "new-password"], ["Confirm new password", "newPassword2", "password", "new-password"]], async (body) => {
+      health.accountsUrl ? accountsLink("/account", "Password and email…", "btn") : h("button", { class: "btn", onclick: () => reauthDialog("Change password", "Choose a new password. You'll stay signed in here; other devices are signed out.", [["New password", "newPassword", "password", "new-password"], ["Confirm new password", "newPassword2", "password", "new-password"]], async (body) => {
         if (body.newPassword !== body.newPassword2) throw new Error("The passwords don't match.");
         await api("POST", "api/account/password", body);
         toast("Password changed.");
       }) }, "Change password"),
-      h("button", { class: "btn danger", onclick: () => reauthDialog("Delete your account?", "This permanently erases your account and every biopic in it: photos, documents, scripts and films, including Recently deleted and any public links. It can't be undone. Download backups first if you want to keep anything.", [], async (body) => {
+      h("button", { class: "btn danger", onclick: () => reauthDialog("Delete your account?", "This permanently erases your account and every biopic in it: photos, documents, scripts and films, including Recently deleted and any public links." + (health.accountsUrl ? " It also deletes your EPerf account, the login you use for every EPerf app." : "") + " It can't be undone. Download backups first if you want to keep anything.", [], async (body) => {
         await api("POST", "api/account/delete", body);
         ME = null;
         try { localStorage.removeItem("bp_recent"); } catch {}

@@ -29,6 +29,7 @@ import * as visits from "./lib/visits.js";
 import * as alerts from "./lib/alerts.js";
 import * as safety from "./lib/safety.js";
 import { moodSet, tileById } from "./lib/moodboard.js";
+import * as accounts from "./lib/accounts.js";
 import { DATA_DIR, ROOT, ensureDir, ffmpeg, newId, probeDuration, sortByDate } from "./lib/util.js";
 
 const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")).version;
@@ -80,7 +81,7 @@ app.use((req, res, next) => {
 app.use(usage.usageMiddleware);
 const signIn = (req, res, u) => res.setHeader("Set-Cookie", auth.sessionCookie(auth.createSession(u), secure(req)));
 /** The signed-in account as the browser sees it. */
-const me = (u) => u && { ...auth.publicUser(u), admin: usage.isAdmin(u) };
+const me = (u) => u && { ...auth.publicUser(u), admin: usage.isAdmin(u), needsEmail: !!u.needsEmail };
 const OPEN_API = /^\/api\/(health|auth\/|public\/|pay\/(stripe\/webhook|apple\/notifications)$)/;
 app.use("/api", (req, res, next) => {
   if (req.user || OPEN_API.test(req.originalUrl)) return next();
@@ -170,7 +171,7 @@ const aiAllowed = (p) => {
 const activeRenders = (u) => listProjects(u.id).reduce((n, x) => n + activeJobs(x.id).filter((j) => j.type === "render").length, 0);
 
 // ---------- meta ----------
-app.get("/api/health", (req, res) => res.json({ ok: true, ai: ai.aiConfigured(), version: VERSION, accounts: true, signups: auth.signupsOpen(), push: pushConfigured() }));
+app.get("/api/health", (req, res) => res.json({ ok: true, ai: ai.aiConfigured(), version: VERSION, accounts: true, signups: auth.signupsOpen(), push: pushConfigured(), accountsUrl: accounts.accountsOn() ? accounts.accountsUrl() : null }));
 
 // ---------- sign-up, sign-in ----------
 app.get("/api/auth/me", (req, res) => res.json({ user: me(req.user) }));
@@ -188,7 +189,7 @@ app.post("/api/auth/signup", wrap(async (req, res) => {
   alerts.checkFreeSpots(user).catch(() => {}); // email the admin when the free spots reach the warning level
 }));
 app.post("/api/auth/login", wrap(async (req, res) => {
-  const user = auth.login(req.body || {}, ip(req));
+  const user = await auth.login(req.body || {}, ip(req), usage.signupGate);
   auth.recordVisit(user, visits.visit(req), "login");
   signIn(req, res, user);
   res.json({ user: me(user) });
@@ -202,16 +203,18 @@ app.post("/api/auth/logout", (req, res) => {
 
 // ---------- account settings (current password required for each change) ----------
 app.post("/api/account/password", wrap(async (req, res) => {
-  auth.changePassword(req.user, req.body || {}, ip(req), req.sessionToken);
+  await auth.changePassword(req.user, req.body || {}, ip(req), req.sessionToken);
   res.json({ ok: true });
 }));
 app.post("/api/account/delete", wrap(async (req, res) => {
-  auth.reauth(req.user, req.body || {}, ip(req));
+  await auth.reauth(req.user, req.body || {}, ip(req));
   const mine = listProjects(req.user.id);
   const busy = mine.flatMap((x) => activeJobs(x.id));
   if (busy.length) throw Object.assign(new Error(`Wait for “${busy[0].label}” to finish, then delete your account.`), { status: 409 });
   // stop a web subscription before the account goes (fails the deletion if Stripe can't be reached, so nobody keeps being charged)
   await pay.cancelForDeletion(req.user);
+  // the EPerf account goes too (the App Store asks for deletion inside the app); Accounts refuses administrators
+  if (accounts.accountsOn() && req.user.accountsId != null) await accounts.deleteAccount(req.user.accountsUsername || req.user.username, req.body?.password);
   const erased = eraseOwner(req.user.id);
   await forgetOwnVoices(req.user);
   auth.deleteUser(req.user);
